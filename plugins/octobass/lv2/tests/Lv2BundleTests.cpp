@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <octobass-core/NamProcessor.hpp>
 #include <regex>
 #include <set>
 #include <sstream>
@@ -97,6 +100,62 @@ TEST(Lv2Bundle, ExposesNoNamQualityControls)
 {
   for (const auto& spec : portTable())
     EXPECT_EQ(spec.symbol.find("quality"), std::string::npos) << spec.symbol;
+}
+
+TEST(Lv2Bundle, ExposesNoNamInputCalibrationControls)
+{
+  for (const auto& spec : portTable())
+  {
+    EXPECT_EQ(spec.symbol.find("calibrate"), std::string::npos) << spec.symbol;
+    EXPECT_EQ(spec.symbol.find("input_level"), std::string::npos) << spec.symbol;
+  }
+}
+
+TEST(Lv2Bundle, NamOutputModeOffersRawAndNormalized)
+{
+  for (const auto slot : octob::kNamSlots)
+  {
+    const auto& spec = portSpec(port::namOutputMode(slot));
+    std::vector<std::string> labels;
+    for (const auto& point : spec.scalePoints)
+      labels.push_back(point.label);
+    EXPECT_EQ(labels, (std::vector<std::string>{"Raw", "Normalized"})) << spec.symbol;
+    EXPECT_EQ(spec.defaultValue, static_cast<float>(octob::NamOutputMode::Normalized))
+        << spec.symbol;
+  }
+}
+
+TEST(Lv2Bundle, SettingsNamesMatchThePedalLabels)
+{
+  const std::map<std::string, std::string> expectedNames = {
+      {"compression_mode", "Mode"},        {"low_level", "Low Output"},
+      {"high_input_gain", "High Input"},   {"high_blend", "Mix"},
+      {"high_output_gain", "High Output"}, {"output_gain", "Master Output"},
+  };
+  for (const auto& spec : portTable())
+  {
+    const auto expected = expectedNames.find(spec.symbol);
+    if (expected != expectedNames.end())
+      EXPECT_EQ(spec.name, expected->second) << spec.symbol;
+  }
+}
+
+TEST(Lv2Bundle, ModguiPortNamesMatchPluginPortNames)
+{
+  const std::string modgui = readFile(std::string(LV2_BUNDLE_SOURCE_DIR) + "/modgui.ttl");
+  const std::regex symbolAndName(R"re(lv2:symbol "([^"]*)" ;\s*lv2:name "([^"]*)")re");
+  size_t matched = 0;
+  for (auto it = std::sregex_iterator(modgui.begin(), modgui.end(), symbolAndName);
+       it != std::sregex_iterator(); ++it, ++matched)
+  {
+    const std::string symbol = (*it)[1];
+    const auto spec =
+        std::find_if(portTable().begin(), portTable().end(),
+                     [&](const PortSpec& candidate) { return candidate.symbol == symbol; });
+    ASSERT_NE(spec, portTable().end()) << symbol;
+    EXPECT_EQ((*it)[2].str(), spec->name) << symbol;
+  }
+  EXPECT_GT(matched, 0u);
 }
 
 TEST(Lv2Bundle, EveryPortNameFitsModDisplaysAndStaysDistinct)

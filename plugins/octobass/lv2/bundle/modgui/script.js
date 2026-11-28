@@ -1,5 +1,9 @@
 function (event, funcs) {
-    var emptySlotText = '-- none --';
+    var emptySlotTexts = { nam1Model: 'No NAM Loaded', nam2Model: 'No NAM Loaded', cabinetIr: 'No IR Loaded' };
+
+    var emptySlotText = function (uri) {
+        return emptySlotTexts[uri.split('#').pop()] || '';
+    };
 
     var slotFileParameters = { nam1_on: 'nam1Model', nam2_on: 'nam2Model' };
 
@@ -42,7 +46,7 @@ function (event, funcs) {
             container.find('[mod-parameter-uri="' + uri + '"] .opc-file-none').toggleClass('selected', isEmpty);
         });
         if (isEmpty) {
-            event.icon.find('.mod-enumerated-selected[mod-parameter-uri="' + uri + '"]').text(emptySlotText);
+            event.icon.find('.mod-enumerated-selected[mod-parameter-uri="' + uri + '"]').text(emptySlotText(uri));
         }
     };
 
@@ -70,14 +74,11 @@ function (event, funcs) {
             }
             addNoneRows();
             event.icon.find('.opc-file').each(function () {
-                $(this).toggleClass('opc-active', this.contains(e.target));
-            });
-            containers().forEach(function (container) {
-                container.find('.mod-enumerated').each(function () {
-                    if (!this.contains(e.target)) {
-                        $(this).find('.mod-enumerated-list').hide();
-                    }
-                });
+                var clickedInside = this.contains(e.target);
+                $(this).toggleClass('opc-active', clickedInside);
+                if (!clickedInside) {
+                    $(this).find('.mod-enumerated-list').hide();
+                }
             });
         };
         $(document).on('mousedown', onDocumentMouseDown);

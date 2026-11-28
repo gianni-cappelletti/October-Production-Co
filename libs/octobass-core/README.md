@@ -15,6 +15,7 @@ Platform-agnostic bass processing DSP library.
 - Per-band level control and high-band input/output gain
 - Dry/wet mix and high-band mix controls
 - Latency-compensated delay alignment between crossover bands
+- Non-finite input samples (NaN, infinity) are processed as silence
 - Zero JUCE dependencies
 
 ## Usage

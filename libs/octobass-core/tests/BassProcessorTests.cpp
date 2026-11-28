@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -570,6 +571,57 @@ TEST_F(BassProcessorTest, NamCalibrationForwardsToNamProcessor)
   proc.processMono(input.data(), output.data(), kBlockSize);
   for (float s : output)
     ASSERT_TRUE(std::isfinite(s));
+}
+
+TEST_F(BassProcessorTest, NonFiniteInputSamplesAreTreatedAsSilence)
+{
+  const std::string namPath =
+      std::string(TEST_DATA_DIR) + "/INPUT_HM2-W OctoBASS distortion 2_a2.nam";
+  const auto configure = [&](BassProcessor& processor)
+  {
+    std::string err;
+    ASSERT_TRUE(processor.loadNamModel(NamSlot::First, namPath, err)) << err;
+    ASSERT_TRUE(processor.loadImpulseResponse(irAPath_, err)) << err;
+    processor.setSquash(0.6f);
+    processor.setGateThreshold(-50.0f);
+    processor.setHighBandMix(0.5f);
+    processor.setGraphicEQLowCut(true, MinGraphicEQFreqHz);
+    processor.setGraphicEQHighCut(true, MaxGraphicEQFreqHz);
+  };
+  configure(proc);
+  BassProcessor clean;
+  clean.setSampleRate(44100.0);
+  clean.setMaxBlockSize(kBlockSize);
+  configure(clean);
+
+  constexpr size_t kNumBlocks = 24;
+  constexpr size_t kPoisonedBlock = 4;
+  const auto cleanInput = generateSine(110.0f, 44100.0f, kNumBlocks * kBlockSize, 0.3f);
+  auto poisonedInput = cleanInput;
+  auto silencedInput = cleanInput;
+  const size_t poisonStart = kPoisonedBlock * kBlockSize;
+  poisonedInput[poisonStart + 10] = std::numeric_limits<float>::quiet_NaN();
+  poisonedInput[poisonStart + 20] = std::numeric_limits<float>::infinity();
+  poisonedInput[poisonStart + 30] = -std::numeric_limits<float>::infinity();
+  for (const size_t offset : {10, 20, 30})
+    silencedInput[poisonStart + offset] = 0.0f;
+
+  std::vector<float> poisonedOutput(poisonedInput.size());
+  std::vector<float> silencedOutput(silencedInput.size());
+  for (size_t block = 0; block < kNumBlocks; ++block)
+  {
+    const size_t offset = block * kBlockSize;
+    proc.processMono(poisonedInput.data() + offset, poisonedOutput.data() + offset, kBlockSize);
+    clean.processMono(silencedInput.data() + offset, silencedOutput.data() + offset, kBlockSize);
+  }
+
+  for (size_t i = 0; i < poisonedOutput.size(); ++i)
+  {
+    ASSERT_TRUE(std::isfinite(poisonedOutput[i])) << "non-finite output at sample " << i;
+    ASSERT_EQ(poisonedOutput[i], silencedOutput[i]) << "sample " << i;
+  }
+  EXPECT_GT(peakLevel(std::vector<float>(poisonedOutput.end() - kBlockSize, poisonedOutput.end())),
+            0.01f);
 }
 
 TEST_F(BassProcessorTest, NamModelLoading_ValidModel)

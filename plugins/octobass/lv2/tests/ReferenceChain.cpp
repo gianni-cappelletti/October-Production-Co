@@ -92,8 +92,6 @@ void ReferenceChain::applyControls(const ControlValues& controls)
 
   for (const auto slot : kNamSlots)
   {
-    processor_.setNamCalibrateInput(slot, isOn(controls[port::namCalibrateInput(slot)]));
-    processor_.setNamInputCalibrationLevel(slot, controls[port::namInputLevel(slot)]);
     processor_.setNamOutputMode(slot, choice(controls[port::namOutputMode(slot)]));
     processor_.setNamEnabled(slot, isOn(controls[port::namOn(slot)]));
   }

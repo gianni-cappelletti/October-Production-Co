@@ -175,6 +175,19 @@ TEST_P(Lv2ControlTest, ControlDrivesCoreLikeJuce)
   EXPECT_TRUE(sameAudio(actual, concat(expected, expectedTail)));
 }
 
+TEST(Lv2Processing, OutputModeBeyondRawAndNormalizedPlaysAsNormalized)
+{
+  const auto input = generateBassSignal(TestSampleRate, SignalSeconds);
+  const auto render = [&](float outputMode)
+  {
+    FakeLv2Host host;
+    EXPECT_TRUE(host.isInstantiated());
+    host.setControl(port::namOutputMode(NamSlot::First), outputMode);
+    return loadThroughPlugin(host, input, {{FileSlot::Nam1, SlimmableModel}});
+  };
+  EXPECT_TRUE(sameAudio(render(2.0f), render(static_cast<float>(NamOutputMode::Normalized))));
+}
+
 INSTANTIATE_TEST_SUITE_P(
     EveryControlGroup, Lv2ControlTest,
     ::testing::Values(ControlCase{"Crossover", {{port::Crossover, 120.0f}}},
@@ -191,10 +204,6 @@ INSTANTIATE_TEST_SUITE_P(
                       ControlCase{"LowSolo", {{port::LowBandSolo, 1.0f}}},
                       ControlCase{"HighSolo", {{port::HighBandSolo, 1.0f}}},
                       ControlCase{"NamOff", {{port::namOn(NamSlot::First), 0.0f}}},
-                      ControlCase{"NamCalibration",
-                                  {{port::namCalibrateInput(NamSlot::First), 1.0f},
-                                   {port::namInputLevel(NamSlot::First), 4.0f},
-                                   {port::namOutputMode(NamSlot::First), 2.0f}}},
                       ControlCase{"NamRawOutput", {{port::namOutputMode(NamSlot::First), 0.0f}}}),
     [](const ::testing::TestParamInfo<ControlCase>& info) { return info.param.name; });
 

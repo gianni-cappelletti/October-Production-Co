@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <utility>
 
@@ -25,6 +26,21 @@ void applyGain(LinearSmoother& gain, Sample* samples, FrameCount numFrames)
 
   for (FrameCount i = 0; i < numFrames; ++i)
     samples[i] *= gain.next();
+}
+
+// Bit test instead of std::isfinite, which -ffinite-math-only may fold to true
+bool isFiniteSample(Sample sample)
+{
+  uint32_t bits = 0;
+  std::memcpy(&bits, &sample, sizeof(bits));
+  constexpr uint32_t exponentMask = 0x7f800000u;
+  return (bits & exponentMask) != exponentMask;
+}
+
+void copyFiniteSamples(const Sample* input, Sample* output, FrameCount numFrames)
+{
+  for (FrameCount i = 0; i < numFrames; ++i)
+    output[i] = isFiniteSample(input[i]) ? input[i] : 0.0f;
 }
 
 void crossfade(LinearSmoother& wetMix, const Sample* dry, const Sample* wet, Sample* output,
@@ -325,11 +341,10 @@ void BassProcessor::processMono(const Sample* input, Sample* output, FrameCount 
 
   snapSmoothersIfPending();
 
-  // Save dry input for dry/wet blend
-  std::copy(input, input + numFrames, dryBuffer_.data());
+  copyFiniteSamples(input, dryBuffer_.data(), numFrames);
 
   // Apply graphic EQ before crossover
-  graphicEQ_.process(input, eqBuffer_.data(), numFrames);
+  graphicEQ_.process(dryBuffer_.data(), eqBuffer_.data(), numFrames);
 
   // Split into low and high bands
   crossover_.process(eqBuffer_.data(), lowBandBuffer_.data(), highBandBuffer_.data(), numFrames);

@@ -65,7 +65,6 @@ constexpr float BadgeCentreY = Row2Y + LabelHeight + KnobHeight * 0.5f;
 constexpr const char* BadgeText = "OPC";
 constexpr const char* NameText = "OctoBASS";
 constexpr const char* PedalClass = "mod-pedal-octobass";
-constexpr const char* FilePlaceholder = "-- none --";
 
 const juce::Colour PanelColour{0xfff0f0f2};
 const juce::Colour EnclosureSideColour{0xff505056};
@@ -106,6 +105,7 @@ struct Control
 struct FileSlot
 {
   std::string uriSuffix;
+  std::string emptyText;
   Box lcdBox;
 };
 
@@ -179,10 +179,15 @@ std::vector<Control> buildControls()
 
 std::vector<FileSlot> buildFileSlots()
 {
-  const std::array<std::string, 3> parameters = {"nam1Model", "nam2Model", "cabinetIr"};
+  const std::array<std::pair<std::string, std::string>, 3> parameters = {
+      {{"nam1Model", "No NAM Loaded"},
+       {"nam2Model", "No NAM Loaded"},
+       {"cabinetIr", "No IR Loaded"}}};
   std::vector<FileSlot> slots;
   for (size_t i = 0; i < parameters.size(); ++i)
-    slots.push_back({parameters[i], {FileLcdX, FileLcdY[i], FileLcdWidth, LcdHeight}});
+    slots.push_back({parameters[i].first,
+                     parameters[i].second,
+                     {FileLcdX, FileLcdY[i], FileLcdWidth, LcdHeight}});
   return slots;
 }
 
@@ -628,7 +633,7 @@ juce::Image renderScreenshot(OctoberLookAndFeel& lookAndFeel, const juce::Image&
   for (const auto& slot : fileSlots)
     drawRecessedLcd(g, {slot.lcdBox.x, slot.lcdBox.y, slot.lcdBox.w, slot.lcdBox.h});
   for (const auto& slot : fileSlots)
-    drawText(g, FilePlaceholder,
+    drawText(g, slot.emptyText,
              {slot.lcdBox.x + 8.0f, slot.lcdBox.y, slot.lcdBox.w - 16.0f, slot.lcdBox.h}, fileFont,
              kLCDInkColour, juce::Justification::centredLeft);
   return image;
@@ -788,8 +793,7 @@ std::string generateTemplate(const std::vector<Control>& controls)
       "mod-parameter-uri=\"{{uri}}\" mod-widget=\"custom-select-path\">\n";
   html +=
       "        <div class=\"mod-enumerated-selected\" mod-role=\"input-parameter-value\" "
-      "mod-parameter-uri=\"{{uri}}\">" +
-      std::string(FilePlaceholder) + "</div>\n";
+      "mod-parameter-uri=\"{{uri}}\"></div>\n";
   html += "        <div class=\"mod-enumerated-list\">\n";
   html += "            {{#files}}\n";
   html +=
