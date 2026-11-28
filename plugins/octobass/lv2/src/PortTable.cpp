@@ -76,18 +76,18 @@ std::vector<PortSpec> buildPortTable()
   ports.push_back(control(port::Squash, "squash", "Squash", MinSquashAmount * 100.0f,
                           MaxSquashAmount * 100.0f, DefaultSquashAmount * 100.0f, PortUnit::Percent,
                           PortStyle::Linear, main));
-  ports.push_back(enumeration(port::CompressionMode, "compression_mode", "Compression Mode",
+  ports.push_back(enumeration(port::CompressionMode, "compression_mode", "Mode",
                               {"Tight", "Smooth", "Punch", "Glue"}, DefaultCompressionMode, main));
-  ports.push_back(control(port::LowBandLevel, "low_level", "Low Level", MinBandLevelDb,
+  ports.push_back(control(port::LowBandLevel, "low_level", "Low Output", MinBandLevelDb,
                           MaxBandLevelDb, DefaultBandLevelDb, PortUnit::Decibels, PortStyle::Linear,
                           main));
-  ports.push_back(control(port::HighInputGain, "high_input_gain", "High Input Gain",
-                          MinHighInputGainDb, MaxHighInputGainDb, DefaultHighInputGainDb,
-                          PortUnit::Decibels, PortStyle::Linear, main));
-  ports.push_back(control(port::HighOutputGain, "high_output_gain", "High Output Gain",
+  ports.push_back(control(port::HighInputGain, "high_input_gain", "High Input", MinHighInputGainDb,
+                          MaxHighInputGainDb, DefaultHighInputGainDb, PortUnit::Decibels,
+                          PortStyle::Linear, main));
+  ports.push_back(control(port::HighOutputGain, "high_output_gain", "High Output",
                           MinHighOutputGainDb, MaxHighOutputGainDb, DefaultHighOutputGainDb,
                           PortUnit::Decibels, PortStyle::Linear, main));
-  ports.push_back(control(port::OutputGain, "output_gain", "Output Gain", MinOutputGainDb,
+  ports.push_back(control(port::OutputGain, "output_gain", "Master Output", MinOutputGainDb,
                           MaxOutputGainDb, DefaultOutputGainDb, PortUnit::Decibels,
                           PortStyle::Linear, main));
   ports.push_back(control(port::DryWet, "dry_wet", "Dry/Wet", 0.0f, 100.0f,
@@ -97,7 +97,7 @@ std::vector<PortSpec> buildPortTable()
               DefaultGateThresholdDb, PortUnit::Decibels, PortStyle::Linear, main);
   gate.scalePoints.push_back({"Off", MinGateThresholdDb});
   ports.push_back(gate);
-  ports.push_back(control(port::HighBandMix, "high_blend", "High Blend", 0.0f, 100.0f,
+  ports.push_back(control(port::HighBandMix, "high_blend", "Mix", 0.0f, 100.0f,
                           DefaultHighBandMix * 100.0f, PortUnit::Percent, PortStyle::Linear, main));
   ports.push_back(toggle(port::LowBandSolo, "low_solo", "Low Solo", false, main));
   ports.push_back(toggle(port::HighBandSolo, "high_solo", "High Solo", false, main));
@@ -110,19 +110,9 @@ std::vector<PortSpec> buildPortTable()
     const auto group = slot == NamSlot::First ? PortGroup::Nam1 : PortGroup::Nam2;
 
     ports.push_back(toggle(port::namOn(slot), symbol + "_on", name + " On", true, group));
-    PortSpec calibrateInput = toggle(port::namCalibrateInput(slot), symbol + "_calibrate_input",
-                                     name + " Calibrate Input", false, group);
-    calibrateInput.shortName = name + " Calibrate";
-    ports.push_back(calibrateInput);
-    PortSpec inputLevel =
-        control(port::namInputLevel(slot), symbol + "_input_level", name + " Input Level",
-                MinNamInputCalibrationLevelDbu, MaxNamInputCalibrationLevelDbu,
-                DefaultNamInputCalibrationLevelDbu, PortUnit::DecibelsU, PortStyle::Linear, group);
-    inputLevel.shortName = name + " Input Lvl";
-    ports.push_back(inputLevel);
-    PortSpec outputMode = enumeration(port::namOutputMode(slot), symbol + "_output_mode",
-                                      name + " Output Mode", {"Raw", "Normalized", "Calibrated"},
-                                      static_cast<int>(NamOutputMode::Normalized), group);
+    PortSpec outputMode =
+        enumeration(port::namOutputMode(slot), symbol + "_output_mode", name + " Output Mode",
+                    {"Raw", "Normalized"}, static_cast<int>(NamOutputMode::Normalized), group);
     outputMode.shortName = name + " Out Mode";
     ports.push_back(outputMode);
   }

@@ -29,6 +29,12 @@ int choice(float value)
   return static_cast<int>(std::lround(value));
 }
 
+int namOutputMode(float value)
+{
+  return std::clamp(choice(value), static_cast<int>(NamOutputMode::Raw),
+                    static_cast<int>(NamOutputMode::Normalized));
+}
+
 NamSlot namSlotFor(FileSlot slot)
 {
   return slot == FileSlot::Nam2 ? NamSlot::Second : NamSlot::First;
@@ -311,9 +317,7 @@ void OctoBassPlugin::applyControls(bool lowSolo, bool highSolo)
 
   for (const auto slot : kNamSlots)
   {
-    bassProcessor_.setNamCalibrateInput(slot, isOn(control(port::namCalibrateInput(slot))));
-    bassProcessor_.setNamInputCalibrationLevel(slot, control(port::namInputLevel(slot)));
-    bassProcessor_.setNamOutputMode(slot, choice(control(port::namOutputMode(slot))));
+    bassProcessor_.setNamOutputMode(slot, namOutputMode(control(port::namOutputMode(slot))));
     bassProcessor_.setNamEnabled(slot, isOn(control(port::namOn(slot))));
   }
 

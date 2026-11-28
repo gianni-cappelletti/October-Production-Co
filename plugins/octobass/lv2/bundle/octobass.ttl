@@ -146,7 +146,7 @@
         a lv2:InputPort, lv2:ControlPort ;
         lv2:index 8 ;
         lv2:symbol "compression_mode" ;
-        lv2:name "Compression Mode" ;
+        lv2:name "Mode" ;
         lv2:default 0.0 ;
         lv2:minimum 0.0 ;
         lv2:maximum 3.0 ;
@@ -169,7 +169,7 @@
         a lv2:InputPort, lv2:ControlPort ;
         lv2:index 9 ;
         lv2:symbol "low_level" ;
-        lv2:name "Low Level" ;
+        lv2:name "Low Output" ;
         lv2:default 0.0 ;
         lv2:minimum -24.0 ;
         lv2:maximum 12.0 ;
@@ -184,7 +184,7 @@
         a lv2:InputPort, lv2:ControlPort ;
         lv2:index 10 ;
         lv2:symbol "high_input_gain" ;
-        lv2:name "High Input Gain" ;
+        lv2:name "High Input" ;
         lv2:default 0.0 ;
         lv2:minimum -24.0 ;
         lv2:maximum 24.0 ;
@@ -199,7 +199,7 @@
         a lv2:InputPort, lv2:ControlPort ;
         lv2:index 11 ;
         lv2:symbol "high_output_gain" ;
-        lv2:name "High Output Gain" ;
+        lv2:name "High Output" ;
         lv2:default 0.0 ;
         lv2:minimum -24.0 ;
         lv2:maximum 24.0 ;
@@ -214,7 +214,7 @@
         a lv2:InputPort, lv2:ControlPort ;
         lv2:index 12 ;
         lv2:symbol "output_gain" ;
-        lv2:name "Output Gain" ;
+        lv2:name "Master Output" ;
         lv2:default 0.0 ;
         lv2:minimum -24.0 ;
         lv2:maximum 24.0 ;
@@ -263,7 +263,7 @@
         a lv2:InputPort, lv2:ControlPort ;
         lv2:index 15 ;
         lv2:symbol "high_blend" ;
-        lv2:name "High Blend" ;
+        lv2:name "Mix" ;
         lv2:default 100.0 ;
         lv2:minimum 0.0 ;
         lv2:maximum 100.0 ;
@@ -307,39 +307,12 @@
     ] , [
         a lv2:InputPort, lv2:ControlPort ;
         lv2:index 19 ;
-        lv2:symbol "nam1_calibrate_input" ;
-        lv2:name "NAM 1 Calibrate Input" ;
-        lv2:shortName "NAM 1 Calibrate" ;
-        lv2:default 0.0 ;
-        lv2:minimum 0.0 ;
-        lv2:maximum 1.0 ;
-        lv2:portProperty lv2:toggled ;
-        pg:group <https://github.com/gianni-cappelletti/October-Production-Co/plugins/octobass#nam1>
-    ] , [
-        a lv2:InputPort, lv2:ControlPort ;
-        lv2:index 20 ;
-        lv2:symbol "nam1_input_level" ;
-        lv2:name "NAM 1 Input Level" ;
-        lv2:shortName "NAM 1 Input Lvl" ;
-        lv2:default 12.0 ;
-        lv2:minimum -60.0 ;
-        lv2:maximum 60.0 ;
-        units:unit [
-            a units:Unit ;
-            rdfs:label "decibels unloaded" ;
-            units:symbol "dBu" ;
-            units:render "%.1f dBu"
-        ] ;
-        pg:group <https://github.com/gianni-cappelletti/October-Production-Co/plugins/octobass#nam1>
-    ] , [
-        a lv2:InputPort, lv2:ControlPort ;
-        lv2:index 21 ;
         lv2:symbol "nam1_output_mode" ;
         lv2:name "NAM 1 Output Mode" ;
         lv2:shortName "NAM 1 Out Mode" ;
         lv2:default 1.0 ;
         lv2:minimum 0.0 ;
-        lv2:maximum 2.0 ;
+        lv2:maximum 1.0 ;
         lv2:portProperty lv2:integer, lv2:enumeration ;
         lv2:scalePoint [
             rdfs:label "Raw" ;
@@ -347,14 +320,11 @@
         ] , [
             rdfs:label "Normalized" ;
             rdf:value 1.0
-        ] , [
-            rdfs:label "Calibrated" ;
-            rdf:value 2.0
         ] ;
         pg:group <https://github.com/gianni-cappelletti/October-Production-Co/plugins/octobass#nam1>
     ] , [
         a lv2:InputPort, lv2:ControlPort ;
-        lv2:index 22 ;
+        lv2:index 20 ;
         lv2:symbol "nam2_on" ;
         lv2:name "NAM 2 On" ;
         lv2:default 1.0 ;
@@ -364,40 +334,13 @@
         pg:group <https://github.com/gianni-cappelletti/October-Production-Co/plugins/octobass#nam2>
     ] , [
         a lv2:InputPort, lv2:ControlPort ;
-        lv2:index 23 ;
-        lv2:symbol "nam2_calibrate_input" ;
-        lv2:name "NAM 2 Calibrate Input" ;
-        lv2:shortName "NAM 2 Calibrate" ;
-        lv2:default 0.0 ;
-        lv2:minimum 0.0 ;
-        lv2:maximum 1.0 ;
-        lv2:portProperty lv2:toggled ;
-        pg:group <https://github.com/gianni-cappelletti/October-Production-Co/plugins/octobass#nam2>
-    ] , [
-        a lv2:InputPort, lv2:ControlPort ;
-        lv2:index 24 ;
-        lv2:symbol "nam2_input_level" ;
-        lv2:name "NAM 2 Input Level" ;
-        lv2:shortName "NAM 2 Input Lvl" ;
-        lv2:default 12.0 ;
-        lv2:minimum -60.0 ;
-        lv2:maximum 60.0 ;
-        units:unit [
-            a units:Unit ;
-            rdfs:label "decibels unloaded" ;
-            units:symbol "dBu" ;
-            units:render "%.1f dBu"
-        ] ;
-        pg:group <https://github.com/gianni-cappelletti/October-Production-Co/plugins/octobass#nam2>
-    ] , [
-        a lv2:InputPort, lv2:ControlPort ;
-        lv2:index 25 ;
+        lv2:index 21 ;
         lv2:symbol "nam2_output_mode" ;
         lv2:name "NAM 2 Output Mode" ;
         lv2:shortName "NAM 2 Out Mode" ;
         lv2:default 1.0 ;
         lv2:minimum 0.0 ;
-        lv2:maximum 2.0 ;
+        lv2:maximum 1.0 ;
         lv2:portProperty lv2:integer, lv2:enumeration ;
         lv2:scalePoint [
             rdfs:label "Raw" ;
@@ -405,9 +348,6 @@
         ] , [
             rdfs:label "Normalized" ;
             rdf:value 1.0
-        ] , [
-            rdfs:label "Calibrated" ;
-            rdf:value 2.0
         ] ;
         pg:group <https://github.com/gianni-cappelletti/October-Production-Co/plugins/octobass#nam2>
     ] .

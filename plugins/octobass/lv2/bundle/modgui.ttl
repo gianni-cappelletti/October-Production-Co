@@ -22,7 +22,7 @@
         ] , [
             lv2:index 2 ;
             lv2:symbol "low_level" ;
-            lv2:name "Low Level"
+            lv2:name "Low Output"
         ] , [
             lv2:index 3 ;
             lv2:symbol "crossover" ;
@@ -38,7 +38,7 @@
         ] , [
             lv2:index 6 ;
             lv2:symbol "high_blend" ;
-            lv2:name "High Blend"
+            lv2:name "Mix"
         ] , [
             lv2:index 7 ;
             lv2:symbol "high_output_gain" ;

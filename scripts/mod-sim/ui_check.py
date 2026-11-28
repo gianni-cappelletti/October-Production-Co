@@ -11,7 +11,9 @@ INSTANCE = "/graph/octobass"
 PEDAL = ".mod-pedal-octobass"
 SETTINGS = f'.mod-settings[mod-instance="{INSTANCE}"]'
 FILE_PARAMETERS = ["nam1Model", "nam2Model", "cabinetIr"]
-EMPTY_SLOT_TEXT = "-- none --"
+EMPTY_SLOT_TEXT = {"nam1Model": "No NAM Loaded", "nam2Model": "No NAM Loaded", "cabinetIr": "No IR Loaded"}
+SETTINGS_ENUMERATIONS = ["compression_mode", "nam1_output_mode", "nam2_output_mode"]
+REMOVED_SYMBOLS = ["nam1_calibrate_input", "nam1_input_level", "nam2_calibrate_input", "nam2_input_level"]
 
 failures = []
 
@@ -71,7 +73,7 @@ def check_layout(page: Page):
         check(f"file picker {parameter} rendered once", file_picker(page, parameter).count() == 1,
               f"count={file_picker(page, parameter).count()}")
         shown = file_picker(page, parameter).locator(".mod-enumerated-selected").inner_text().strip()
-        check(f"empty {parameter} slot reads {EMPTY_SLOT_TEXT}", shown == EMPTY_SLOT_TEXT, shown)
+        check(f"empty {parameter} slot reads {EMPTY_SLOT_TEXT[parameter]}", shown == EMPTY_SLOT_TEXT[parameter], shown)
     expected_readouts = {
         "high-input-gain": "0.0 dB",
         "high-blend": "100%",
@@ -457,9 +459,9 @@ def load_first_file(page: Page, parameter):
 def check_file_clearing(page: Page, feedback: PluginFileFeedback):
     for parameter in FILE_PARAMETERS:
         picker = file_picker(page, parameter)
-        if shown_file(page, parameter) == EMPTY_SLOT_TEXT:
+        if shown_file(page, parameter) == EMPTY_SLOT_TEXT[parameter]:
             load_first_file(page, parameter)
-        check(f"{parameter} has a file before clearing", shown_file(page, parameter) != EMPTY_SLOT_TEXT,
+        check(f"{parameter} has a file before clearing", shown_file(page, parameter) != EMPTY_SLOT_TEXT[parameter],
               shown_file(page, parameter))
 
         picker.locator(".mod-enumerated-selected").click()
@@ -479,8 +481,8 @@ def check_file_clearing(page: Page, feedback: PluginFileFeedback):
         feedback.clear()
         row.click()
         page.wait_for_timeout(800)
-        check(f"{parameter} LCD reads {EMPTY_SLOT_TEXT} after None",
-              shown_file(page, parameter) == EMPTY_SLOT_TEXT, shown_file(page, parameter))
+        check(f"{parameter} LCD reads {EMPTY_SLOT_TEXT[parameter]} after None",
+              shown_file(page, parameter) == EMPTY_SLOT_TEXT[parameter], shown_file(page, parameter))
         check(f"{parameter} file list closes after None", not list_visible(page, parameter))
         check(f"OctoBASS reports {parameter} empty after None", feedback.last(parameter) == "",
               repr(feedback.last(parameter)))
@@ -518,8 +520,8 @@ def check_cleared_slot_survives_pedalboard_reload(page: Page, feedback: PluginFi
 
     check("loaded slot keeps its file after reload", shown_file(page, "nam1Model").endswith(".nam"),
           shown_file(page, "nam1Model"))
-    check(f"cleared slot reads {EMPTY_SLOT_TEXT} after reload",
-          shown_file(page, "nam2Model") == EMPTY_SLOT_TEXT, shown_file(page, "nam2Model"))
+    check(f"cleared slot reads {EMPTY_SLOT_TEXT['nam2Model']} after reload",
+          shown_file(page, "nam2Model") == EMPTY_SLOT_TEXT["nam2Model"], shown_file(page, "nam2Model"))
     nam2_reports = [path for name, path in feedback.reports if name == "nam2Model"]
     check("OctoBASS never reloads the cleared slot", all(path == "" for path in nam2_reports),
           str(nam2_reports))
@@ -532,7 +534,7 @@ def check_settings_panel_none(page: Page, feedback: PluginFileFeedback):
         row = none_row(settings_file_list(page, parameter))
         check(f"settings panel {parameter} list offers None", row.count() == 1, f"count={row.count()}")
 
-    if shown_file(page, "nam1Model") == EMPTY_SLOT_TEXT:
+    if shown_file(page, "nam1Model") == EMPTY_SLOT_TEXT["nam1Model"]:
         load_first_file(page, "nam1Model")
     page.evaluate(f"""() => $('{SETTINGS}').window('open')""")
     page.wait_for_timeout(300)
@@ -542,10 +544,36 @@ def check_settings_panel_none(page: Page, feedback: PluginFileFeedback):
         settings_row.click()
         page.wait_for_timeout(800)
     page.evaluate(f"""() => $('{SETTINGS}').window('close')""")
-    check(f"None in the settings panel shows {EMPTY_SLOT_TEXT} on the pedal",
-          shown_file(page, "nam1Model") == EMPTY_SLOT_TEXT, shown_file(page, "nam1Model"))
+    check(f"None in the settings panel shows {EMPTY_SLOT_TEXT['nam1Model']} on the pedal",
+          shown_file(page, "nam1Model") == EMPTY_SLOT_TEXT["nam1Model"], shown_file(page, "nam1Model"))
     check("OctoBASS reports nam1Model empty after None in the settings panel",
           feedback.last("nam1Model") == "", repr(feedback.last("nam1Model")))
+
+
+def settings_controls_visible(page: Page):
+    settings = page.locator(SETTINGS)
+    visible = {symbol: settings.locator(f'.mod-enumerated-list[mod-port-symbol="{symbol}"]').is_visible()
+               for symbol in SETTINGS_ENUMERATIONS}
+    for parameter in FILE_PARAMETERS:
+        visible[parameter] = settings_file_list(page, parameter).locator(".mod-enumerated-list").is_visible()
+    return visible
+
+
+def check_settings_panel_controls_survive_clicks(page: Page):
+    page.evaluate(f"""() => $('{SETTINGS}').window('open')""")
+    page.wait_for_timeout(300)
+    for name, shown in settings_controls_visible(page).items():
+        check(f"settings panel shows {name} when opened", shown)
+
+    page.locator(SETTINGS).locator(".mod-enumerated-title").first.click()
+    page.wait_for_timeout(300)
+    for name, shown in settings_controls_visible(page).items():
+        check(f"settings panel still shows {name} after a click elsewhere", shown)
+
+    for symbol in REMOVED_SYMBOLS:
+        count = page.locator(SETTINGS).locator(f'[mod-port-symbol="{symbol}"]').count()
+        check(f"settings panel has no {symbol} control", count == 0, f"count={count}")
+    page.evaluate(f"""() => $('{SETTINGS}').window('close')""")
 
 
 def check_knob_drag(page: Page):
@@ -590,6 +618,7 @@ def main():
         check_file_clearing(page, feedback)
         check_cleared_slot_survives_pedalboard_reload(page, feedback)
         check_settings_panel_none(page, feedback)
+        check_settings_panel_controls_survive_clicks(page)
         page.screenshot(path=os.path.join(OUTPUT_DIR, "pedalboard.png"))
 
         browser.close()
