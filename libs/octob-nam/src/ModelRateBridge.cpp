@@ -17,6 +17,8 @@ namespace
 {
 
 constexpr double kAudiblePassbandEdgeHz = 20000.0;
+// Leaves 44.1 kHz and above at the full audible passband
+constexpr double kMaxPassbandFractionOfNyquist = 0.91;
 constexpr double kAntiAliasAttenuationDb = 90.0;
 constexpr double kWholeSampleTolerance = 1.0e-3;
 
@@ -237,13 +239,17 @@ void ModelRateBridge::prepare(double hostRate, double modelRate, int maxHostBloc
 
   impl.filterHostInput = hostRate > modelRate;
   impl.filterModelOutput = hostRate < modelRate;
-  const auto designFilters = [&impl, hostRate, modelRate](double extraHostDelay)
+  const double stopbandEdgeHz = 0.5 * std::min(hostRate, modelRate);
+  const double passbandEdgeHz =
+      std::min(kAudiblePassbandEdgeHz, kMaxPassbandFractionOfNyquist * stopbandEdgeHz);
+  const auto designFilters =
+      [&impl, hostRate, modelRate, passbandEdgeHz, stopbandEdgeHz](double extraHostDelay)
   {
     if (impl.filterHostInput)
-      impl.hostInputFilter.design(kAudiblePassbandEdgeHz, 0.5 * modelRate, hostRate,
-                                  kAntiAliasAttenuationDb, extraHostDelay);
+      impl.hostInputFilter.design(passbandEdgeHz, stopbandEdgeHz, hostRate, kAntiAliasAttenuationDb,
+                                  extraHostDelay);
     if (impl.filterModelOutput)
-      impl.modelOutputFilter.design(kAudiblePassbandEdgeHz, 0.5 * hostRate, modelRate,
+      impl.modelOutputFilter.design(passbandEdgeHz, stopbandEdgeHz, modelRate,
                                     kAntiAliasAttenuationDb, extraHostDelay * modelRate / hostRate);
   };
   designFilters(0.0);
