@@ -94,7 +94,10 @@ class NamProcessor
 
   void reset();
 
+  // Latency of the most recently loaded model, for reporting to the host
   int getLatencySamples() const;
+  // Latency of the model the audio thread is running. Audio thread only.
+  int getActiveLatencySamples() const;
   double getExpectedSampleRate() const;
 
  private:

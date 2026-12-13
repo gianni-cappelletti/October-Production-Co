@@ -11,6 +11,8 @@
     <choices-outline>
         <line choice="octobass-au"/>
         <line choice="octobass-vst3"/>
+        <line choice="octocrunch-au"/>
+        <line choice="octocrunch-vst3"/>
         <line choice="octobir-au"/>
         <line choice="octobir-vst3"/>
     </choices-outline>
@@ -25,6 +27,16 @@
         <pkg-ref id="com.octoberprod.octobass.vst3"/>
     </choice>
 
+    <choice id="octocrunch-au" title="OctoCrunch - Audio Unit" selected="true"
+            description="Install the OctoCrunch AU plugin for Logic Pro, GarageBand, etc.">
+        <pkg-ref id="com.octoberprod.octocrunch.au"/>
+    </choice>
+
+    <choice id="octocrunch-vst3" title="OctoCrunch - VST3" selected="true"
+            description="Install the OctoCrunch VST3 plugin for most DAWs">
+        <pkg-ref id="com.octoberprod.octocrunch.vst3"/>
+    </choice>
+
     <choice id="octobir-au" title="OctobIR - Audio Unit" selected="true"
             description="Install the OctobIR AU plugin for Logic Pro, GarageBand, etc.">
         <pkg-ref id="com.octoberprod.octobir.au"/>
@@ -37,6 +49,8 @@
 
     <pkg-ref id="com.octoberprod.octobass.au"   version="{VERSION}">OctoBASS-AU.pkg</pkg-ref>
     <pkg-ref id="com.octoberprod.octobass.vst3" version="{VERSION}">OctoBASS-VST3.pkg</pkg-ref>
+    <pkg-ref id="com.octoberprod.octocrunch.au"   version="{VERSION}">OctoCrunch-AU.pkg</pkg-ref>
+    <pkg-ref id="com.octoberprod.octocrunch.vst3" version="{VERSION}">OctoCrunch-VST3.pkg</pkg-ref>
     <pkg-ref id="com.octoberprod.octobir.au"    version="{VERSION}">OctobIR-AU.pkg</pkg-ref>
     <pkg-ref id="com.octoberprod.octobir.vst3"  version="{VERSION}">OctobIR-VST3.pkg</pkg-ref>
 </installer-gui-script>

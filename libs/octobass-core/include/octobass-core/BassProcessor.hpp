@@ -113,21 +113,34 @@ class BassProcessor
   std::vector<Sample> highBandBuffer_;
   std::vector<Sample> dryBuffer_;
   std::vector<Sample> dryHighBandBuffer_;
-  std::vector<Sample> delayedLowBuffer_;
 
-  // Delay compensation for the low band path. The audio thread owns
-  // lowBandDelayBuffer_; the message thread stages a replacement in
-  // pendingDelayBuffer_ on IR load and the audio thread swaps it in via
-  // try_lock, so neither thread ever allocates or frees on the audio path.
-  // The displaced buffer parks in retiredDelayBuffer_ until the next
-  // message-thread call releases it.
-  std::vector<Sample> lowBandDelayBuffer_;
-  std::vector<Sample> pendingDelayBuffer_;
-  std::vector<Sample> retiredDelayBuffer_;
-  std::mutex delayBufferSwapMutex_;
-  std::atomic<bool> hasPendingDelayBuffer_{false};
-  size_t lowBandDelayWritePos_;
-  int currentIRLatency_;
+  // Delays every path that bypasses the high band chain (low band, dry high
+  // band, dry input) by that chain's latency, so blends stay phase-aligned
+  struct CompensationDelays
+  {
+    std::vector<Sample> lowBand;
+    std::vector<Sample> dryHighBand;
+    std::vector<Sample> dry;
+    size_t writePos = 0;
+
+    size_t capacity() const { return dry.size(); }
+    void allocate(size_t capacity);
+    void clear();
+  };
+
+  // The audio thread owns delays_; the message thread stages a larger
+  // replacement in pendingDelays_ when a load raises the latency, and the
+  // audio thread swaps it in via try_lock, so neither thread allocates or
+  // frees on the audio path. Capacity only grows, so a staged buffer fits
+  // both the latency before and after the load. The displaced buffers park
+  // in retiredDelays_ until the next message-thread call releases them.
+  CompensationDelays delays_;
+  CompensationDelays pendingDelays_;
+  CompensationDelays retiredDelays_;
+  std::mutex delaySwapMutex_;
+  std::atomic<bool> hasPendingDelays_{false};
+  std::atomic<size_t> delayCapacity_{0};
+  FrameCount maxBlockSize_ = 0;
 
   float lowBandLevelDb_;
   float highInputGainDb_;
@@ -162,12 +175,12 @@ class BassProcessor
             &outputGain_,       &dryWetMix_,     &highBandMix_};
   }
 
-  void stageDelayBuffer(int latencySamples);
-
-  static void writeToDelayBuffer(std::vector<Sample>& buffer, size_t& writePos, const Sample* input,
-                                 FrameCount numFrames);
-  static void readFromDelayBuffer(const std::vector<Sample>& buffer, size_t writePos,
-                                  Sample* output, FrameCount numFrames, int delaySamples);
+  size_t requiredDelayCapacity() const;
+  void allocateDelays();
+  void stageDelaysIfTooSmall();
+  void pickUpStagedDelays();
+  int activeLatencySamples() const;
+  void compensateLatency(FrameCount numFrames);
 };
 
 }  // namespace octob

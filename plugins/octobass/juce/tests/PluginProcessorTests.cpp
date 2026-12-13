@@ -344,6 +344,23 @@ TEST_F(OctoBassProcessorTest, LatencyConsistentWithCore)
   EXPECT_EQ(latency, processor.getLatencySamples());
 }
 
+TEST_F(OctoBassProcessorTest, HostSeesTheResamplingLatencyOfAModelAtAnotherRate)
+{
+  const juce::String model48k = juce::String(TEST_DATA_DIR) + "/INPUT_octobass_hm2_a1.nam";
+  auto& host = static_cast<juce::AudioProcessor&>(processor);
+
+  processor.prepareToPlay(44100.0, 512);
+  juce::String err;
+  ASSERT_TRUE(processor.loadNamModel(octob::NamSlot::First, model48k, err)) << err;
+  processOneBlock(processor);
+  processor.handleUpdateNowIfNeeded();
+  EXPECT_GT(host.getLatencySamples(), 0);
+  EXPECT_EQ(host.getLatencySamples(), processor.getLatencySamples());
+
+  processor.prepareToPlay(48000.0, 512);
+  EXPECT_EQ(host.getLatencySamples(), 0) << "A model at the host's rate needs no resampling";
+}
+
 TEST_F(OctoBassProcessorTest, StateRoundTrip)
 {
   // Modify some parameters

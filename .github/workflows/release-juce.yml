@@ -58,6 +58,9 @@ jobs:
           - name: octobass
             cmake_target: OctoBASS_All
             product_name: OctoBASS
+          - name: octocrunch
+            cmake_target: OctoCrunch_All
+            product_name: OctoCrunch
     env:
       BUILD_DIR: build/release-macos-universal
       RELEASE_VERSION: ${{ needs.resolve-version.outputs.version }}
@@ -124,6 +127,12 @@ jobs:
         name: octobass-macos-build
         path: ${{ env.BUILD_DIR }}/plugins/octobass/juce/OctoBASS_artefacts/Release
 
+    - name: Download OctoCrunch build
+      uses: actions/download-artifact@v4
+      with:
+        name: octocrunch-macos-build
+        path: ${{ env.BUILD_DIR }}/plugins/octocrunch/juce/OctoCrunch_artefacts/Release
+
     - name: Download OctobIR build
       uses: actions/download-artifact@v4
       with:
@@ -158,6 +167,9 @@ jobs:
           - name: octobass
             cmake_target: OctoBASS_All
             product_name: OctoBASS
+          - name: octocrunch
+            cmake_target: OctoCrunch_All
+            product_name: OctoCrunch
 
     steps:
     - name: Checkout code
@@ -209,6 +221,12 @@ jobs:
         name: octobass-windows-build
         path: build/release/plugins/octobass/juce/OctoBASS_artefacts/Release
 
+    - name: Download OctoCrunch build
+      uses: actions/download-artifact@v4
+      with:
+        name: octocrunch-windows-build
+        path: build/release/plugins/octocrunch/juce/OctoCrunch_artefacts/Release
+
     - name: Download OctobIR build
       uses: actions/download-artifact@v4
       with:
@@ -250,6 +268,9 @@ jobs:
           - name: octobass
             cmake_target: OctoBASS_All
             product_name: OctoBASS
+          - name: octocrunch
+            cmake_target: OctoCrunch_All
+            product_name: OctoCrunch
         arch:
           - name: x86_64
             runner: ubuntu-latest
@@ -326,6 +347,18 @@ jobs:
         name: octobass-linux-aarch64-build
         path: artefacts/octobass/aarch64
 
+    - name: Download OctoCrunch x86_64 build
+      uses: actions/download-artifact@v4
+      with:
+        name: octocrunch-linux-x86_64-build
+        path: artefacts/octocrunch/x86_64
+
+    - name: Download OctoCrunch aarch64 build
+      uses: actions/download-artifact@v4
+      with:
+        name: octocrunch-linux-aarch64-build
+        path: artefacts/octocrunch/aarch64
+
     - name: Download OctobIR x86_64 build
       uses: actions/download-artifact@v4
       with:
@@ -347,7 +380,7 @@ jobs:
         # The VST3 spec supports multiple arch subfolders inside Contents/,
         # and the host loader picks the matching one at load time.
         merge_bundle() {
-          local product="$1"          # OctoBASS / OctobIR
+          local product="$1"          # OctoBASS / OctoCrunch / OctobIR
           local x64_bundle="artefacts/${product,,}/x86_64/VST3/${product}.vst3"
           local arm_bundle="artefacts/${product,,}/aarch64/VST3/${product}.vst3"
           local out_bundle="$STAGE/${product}.vst3"
@@ -373,6 +406,7 @@ jobs:
         }
 
         merge_bundle OctoBASS
+        merge_bundle OctoCrunch
         merge_bundle OctobIR
 
         echo "Final bundle contents:"

@@ -1,12 +1,8 @@
 #include "octobass-core/NamProcessor.hpp"
 
-#include <NAM/container.h>
-#include <NAM/convnet.h>
 #include <NAM/dsp.h>
 #include <NAM/get_dsp.h>
-#include <NAM/lstm.h>
 #include <NAM/slimmable.h>
-#include <NAM/wavenet/model.h>
 
 #include <algorithm>
 #include <atomic>
@@ -18,43 +14,15 @@
 #include <mutex>
 #include <set>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
+#include "octob-nam/ModelRateBridge.hpp"
+#include "octob-nam/NamModelLoader.hpp"
 #include "octobass-core/Types.hpp"
 
 namespace
 {
-// Force the linker to retain every NAM architecture translation unit from the
-// octobass-core static archive. Each architecture .cpp defines a file-scope
-// ConfigParserHelper whose constructor registers the parser at program
-// startup, but the linker only pulls an object file out of a static archive
-// when something actually references one of its symbols. Without that
-// reference the wavenet/lstm/convnet/etc. object files are stripped, their
-// static constructors never run, and get_dsp() throws
-// "No config parser registered for architecture: <name>".
-//
-// We satisfy the linker by reading the address of each create_config function
-// through volatile sinks inside a function that is always called on the NAM
-// load path. The volatile qualifier makes the reads observable side effects,
-// which prevents both the per-TU optimizer and LTO from eliminating them, so
-// the relocations against each create_config symbol survive into the final
-// link regardless of optimization level.
-void forceNamArchitectureLinkage()
-{
-  using CreateConfigFn = std::unique_ptr<nam::ModelConfig> (*)(const nlohmann::json&, double);
-
-  static CreateConfigFn const kArchitectures[] = {
-      &nam::linear::create_config,  &nam::lstm::create_config,      &nam::wavenet::create_config,
-      &nam::convnet::create_config, &nam::container::create_config,
-  };
-
-  for (std::size_t i = 0; i < sizeof(kArchitectures) / sizeof(kArchitectures[0]); ++i)
-  {
-    CreateConfigFn volatile sink = kArchitectures[i];
-    (void)sink;
-  }
-}
-
 // NAM core does not expose the granularity of SetSlimmableSize through the
 // SlimmableModel interface, so the level count is recovered from the model
 // file's JSON config using the same rules the architectures apply:
@@ -136,6 +104,9 @@ float onOffFadeStep(double sampleRate)
   return 1.0f / (static_cast<float>(sampleRate) * kOnOffFadeMs * 0.001f);
 }
 
+// Rate assumed for models whose file does not record one, as in the NAM plugin
+constexpr double kDefaultModelRate = 48000.0;
+
 NamModelMetadata readModelMetadata(nam::DSP* model)
 {
   NamModelMetadata metadata;
@@ -154,35 +125,107 @@ NamModelMetadata readModelMetadata(nam::DSP* model)
     metadata.loudnessDb = model->GetLoudness();
   return metadata;
 }
+// A model together with what it needs to run at the host rate: the bridge to
+// its training rate, and a delay line that keeps the dry signal aligned with
+// the bridge's latency for the on/off fade.
+struct NamEngine
+{
+  std::unique_ptr<nam::DSP> model;
+  ModelRateBridge bridge;
+  double modelRate = kDefaultModelRate;
+  int latencySamples = 0;
+  std::vector<float> modelInput;
+  std::vector<float> warmUpOutput;
+  std::vector<float> dryDelay;
+  size_t dryWritePos = 0;
+
+  explicit NamEngine(std::unique_ptr<nam::DSP> loaded) : model(std::move(loaded))
+  {
+    const double expectedRate = model->GetExpectedSampleRate();
+    modelRate = expectedRate > 0.0 ? expectedRate : kDefaultModelRate;
+  }
+
+  void prepare(double hostRate, int maxBlockSize)
+  {
+    bridge.prepare(hostRate, modelRate, maxBlockSize,
+                   [this](float* input, float* output, int numFrames)
+                   { runModel(input, output, numFrames); });
+    modelInput.assign(static_cast<size_t>(bridge.getMaxModelBlockSize()), 0.0f);
+    warmUpOutput.assign(modelInput.size(), 0.0f);
+    latencySamples = bridge.getLatencySamples();
+    dryDelay.assign(latencySamples > 0 ? static_cast<size_t>(latencySamples + maxBlockSize) : 0,
+                    0.0f);
+    reset();
+  }
+
+  void runModel(const float* input, float* output, int numFrames)
+  {
+    std::copy(input, input + numFrames, modelInput.begin());
+    float* modelIn = modelInput.data();
+    model->process(&modelIn, &output, numFrames);
+  }
+
+  void reset()
+  {
+    const int maxModelBlock = bridge.getMaxModelBlockSize();
+    model->ResetAndPrewarm(modelRate, maxModelBlock);
+    // NAM's buffer-based architectures grow their buffers on the first block
+    // larger than any seen so far; a silent full-size block here keeps that
+    // allocation off the audio thread
+    std::fill(modelInput.begin(), modelInput.end(), 0.0f);
+    runModel(modelInput.data(), warmUpOutput.data(), maxModelBlock);
+    bridge.reset();
+    std::fill(dryDelay.begin(), dryDelay.end(), 0.0f);
+    dryWritePos = 0;
+  }
+
+  void delayDry(const float* input, float* delayed, size_t numFrames)
+  {
+    const size_t size = dryDelay.size();
+    size_t readPos = (dryWritePos + size - static_cast<size_t>(latencySamples)) % size;
+    for (size_t i = 0; i < numFrames; ++i)
+    {
+      dryDelay[dryWritePos] = input[i];
+      delayed[i] = dryDelay[readPos];
+      dryWritePos = dryWritePos + 1 == size ? 0 : dryWritePos + 1;
+      readPos = readPos + 1 == size ? 0 : readPos + 1;
+    }
+  }
+};
+
 }  // namespace
+
+static_assert(std::is_same_v<NAM_SAMPLE, float>, "NamProcessor runs NAM on float samples");
 
 struct NamProcessor::Impl
 {
-  // Active model, only touched by the audio thread (after initial setup)
-  std::unique_ptr<nam::DSP> model;
+  // Active engine, only touched by the audio thread (after initial setup)
+  std::unique_ptr<NamEngine> engine;
   std::string modelPath;
   double sampleRate = 44100.0;
   int maxBlockSize = 0;
-  std::vector<NAM_SAMPLE> inputBuffer;
-  std::vector<NAM_SAMPLE> outputBuffer;
 
-  // Thread-safe model swap: message thread stages a fully-prepared model here,
+  // Latency of the most recently loaded model, for the host. Written on the
+  // message thread, read from any thread.
+  std::atomic<int> reportedLatency{0};
+
+  // Thread-safe model swap: message thread stages a fully-prepared engine here,
   // audio thread picks it up at the start of the next process() call. The
-  // mutex guards the unique_ptr handoff itself (pendingModel, the paths, and
-  // the move into model); the atomics let the audio thread skip the lock
+  // mutex guards the unique_ptr handoff itself (pendingEngine, the paths, and
+  // the move into engine); the atomics let the audio thread skip the lock
   // entirely when nothing is staged.
   std::mutex swapMutex;
-  std::unique_ptr<nam::DSP> pendingModel;
+  std::unique_ptr<NamEngine> pendingEngine;
   std::string pendingModelPath;
   std::atomic<bool> hasPendingModel{false};
   std::atomic<bool> pendingClear{false};
 
-  // The audio thread parks the displaced model here instead of destroying it
+  // The audio thread parks the displaced engine here instead of destroying it
   // (destruction allocates/frees, which is not real-time safe); the next
   // message-thread call that takes swapMutex releases it. The message thread
   // always empties this slot before staging new work, so the audio thread
   // never overwrites a still-parked model.
-  std::unique_ptr<nam::DSP> retiredModel;
+  std::unique_ptr<NamEngine> retiredEngine;
 
   double quality = 1.0;
   // Message-thread only, like the load/clear calls that update it
@@ -209,6 +252,7 @@ struct NamProcessor::Impl
   // Both target computations require a loaded model (audio thread, post-swap)
   float calibrationInputTargetLinear()
   {
+    const auto& model = engine->model;
     if (!calibrateInput.load(std::memory_order_relaxed) || !model->HasInputLevel())
       return 1.0f;
     return dbToLinear(inputCalibrationLevelDbu.load(std::memory_order_relaxed) -
@@ -217,6 +261,7 @@ struct NamProcessor::Impl
 
   float calibrationOutputTargetLinear()
   {
+    const auto& model = engine->model;
     switch (static_cast<NamOutputMode>(outputMode.load(std::memory_order_relaxed)))
     {
       case NamOutputMode::Normalized:
@@ -241,17 +286,45 @@ struct NamProcessor::Impl
       slimmable->SetSlimmableSize(quality);
   }
 
-  void resetModel()
+  bool isPrepared() const { return maxBlockSize > 0; }
+
+  // Prepare-time call with no concurrent audio
+  void prepareEngines()
   {
-    if (maxBlockSize <= 0)
+    if (!isPrepared())
       return;
 
-    if (model)
-      model->ResetAndPrewarm(sampleRate, maxBlockSize);
-
     const std::lock_guard<std::mutex> lock(swapMutex);
-    if (hasPendingModel.load(std::memory_order_acquire) && pendingModel)
-      pendingModel->ResetAndPrewarm(sampleRate, maxBlockSize);
+    if (engine)
+      engine->prepare(sampleRate, maxBlockSize);
+    if (hasPendingModel.load(std::memory_order_acquire) && pendingEngine)
+      pendingEngine->prepare(sampleRate, maxBlockSize);
+    publishLatencyLocked();
+  }
+
+  void resetEngines()
+  {
+    if (!isPrepared())
+      return;
+
+    if (engine)
+      engine->reset();
+    const std::lock_guard<std::mutex> lock(swapMutex);
+    if (hasPendingModel.load(std::memory_order_acquire) && pendingEngine)
+      pendingEngine->reset();
+  }
+
+  // Requires swapMutex
+  void publishLatencyLocked()
+  {
+    int latency = 0;
+    if (pendingClear.load(std::memory_order_acquire))
+      latency = 0;
+    else if (hasPendingModel.load(std::memory_order_acquire) && pendingEngine)
+      latency = pendingEngine->latencySamples;
+    else if (engine)
+      latency = engine->latencySamples;
+    reportedLatency.store(latency, std::memory_order_release);
   }
 
   void consumePending()
@@ -268,16 +341,16 @@ struct NamProcessor::Impl
 
     if (pendingClear.load(std::memory_order_acquire))
     {
-      if (model)
-        retiredModel = std::move(model);
+      if (engine)
+        retiredEngine = std::move(engine);
       modelPath.clear();
       pendingClear.store(false, std::memory_order_release);
     }
     if (hasPendingModel.load(std::memory_order_acquire))
     {
-      if (model)
-        retiredModel = std::move(model);
-      model = std::move(pendingModel);
+      if (engine)
+        retiredEngine = std::move(engine);
+      engine = std::move(pendingEngine);
       // swap, not move: the old path's heap allocation is then freed by the
       // message thread when pendingModelPath is next reassigned
       modelPath.swap(pendingModelPath);
@@ -291,47 +364,32 @@ struct NamProcessor::Impl
     const float outputTarget = calibrationOutputTargetLinear();
     float inputGain = currentInputGainLinear;
     float outputGain = currentOutputGainLinear;
-
-#ifdef NAM_SAMPLE_FLOAT
-    if (inputTarget == 1.0f && outputTarget == 1.0f && inputGain == 1.0f && outputGain == 1.0f)
-    {
-      NAM_SAMPLE* inPtr = const_cast<NAM_SAMPLE*>(input);
-      NAM_SAMPLE* outPtr = output;
-      model->process(&inPtr, &outPtr, static_cast<int>(numFrames));
-      return;
-    }
-#endif
-
-    auto& inBuf = inputBuffer;
     const float coeff = gainSmoothCoeff;
 
-    for (size_t i = 0; i < numFrames; ++i)
+    if (inputTarget == 1.0f && inputGain == 1.0f)
     {
-      inputGain += (inputTarget - inputGain) * coeff;
-      inBuf[i] = static_cast<NAM_SAMPLE>(input[i] * inputGain);
+      if (input != output)
+        std::copy(input, input + numFrames, output);
+    }
+    else
+    {
+      for (size_t i = 0; i < numFrames; ++i)
+      {
+        inputGain += (inputTarget - inputGain) * coeff;
+        output[i] = input[i] * inputGain;
+      }
     }
 
-    NAM_SAMPLE* inPtr = inBuf.data();
-#ifdef NAM_SAMPLE_FLOAT
-    NAM_SAMPLE* outPtr = output;
-    model->process(&inPtr, &outPtr, static_cast<int>(numFrames));
+    engine->bridge.process(output, static_cast<int>(numFrames));
 
-    for (size_t i = 0; i < numFrames; ++i)
+    if (outputTarget != 1.0f || outputGain != 1.0f)
     {
-      outputGain += (outputTarget - outputGain) * coeff;
-      output[i] *= outputGain;
+      for (size_t i = 0; i < numFrames; ++i)
+      {
+        outputGain += (outputTarget - outputGain) * coeff;
+        output[i] *= outputGain;
+      }
     }
-#else
-    auto& outBuf = outputBuffer;
-    NAM_SAMPLE* outPtr = outBuf.data();
-    model->process(&inPtr, &outPtr, static_cast<int>(numFrames));
-
-    for (size_t i = 0; i < numFrames; ++i)
-    {
-      outputGain += (outputTarget - outputGain) * coeff;
-      output[i] = static_cast<float>(outBuf[i]) * outputGain;
-    }
-#endif
 
     constexpr float kSnapEpsilon = 1.0e-6f;
     if (std::abs(inputGain - inputTarget) < kSnapEpsilon)
@@ -371,7 +429,7 @@ NamProcessor& NamProcessor::operator=(NamProcessor&&) noexcept = default;
 
 bool NamProcessor::loadModel(const std::string& filepath, std::string& errorMessage)
 {
-  forceNamArchitectureLinkage();
+  ensureNamArchitecturesRegistered();
 
   const std::string filename = std::filesystem::path(filepath).filename().string();
 
@@ -410,18 +468,18 @@ bool NamProcessor::loadModel(const std::string& filepath, std::string& errorMess
 
     impl_->applyQuality(newModel.get());
 
-    if (impl_->maxBlockSize > 0)
-    {
-      newModel->ResetAndPrewarm(impl_->sampleRate, impl_->maxBlockSize);
-    }
+    auto newEngine = std::make_unique<NamEngine>(std::move(newModel));
+    if (impl_->isPrepared())
+      newEngine->prepare(impl_->sampleRate, impl_->maxBlockSize);
 
     {
       const std::lock_guard<std::mutex> lock(impl_->swapMutex);
-      impl_->retiredModel.reset();
-      impl_->pendingModel = std::move(newModel);
+      impl_->retiredEngine.reset();
+      impl_->pendingEngine = std::move(newEngine);
       impl_->pendingModelPath = filepath;
       impl_->pendingClear.store(false, std::memory_order_release);
       impl_->hasPendingModel.store(true, std::memory_order_release);
+      impl_->publishLatencyLocked();
     }
 
     return true;
@@ -444,11 +502,12 @@ bool NamProcessor::loadModel(const std::string& filepath, std::string& errorMess
 void NamProcessor::clearModel()
 {
   const std::lock_guard<std::mutex> lock(impl_->swapMutex);
-  impl_->retiredModel.reset();
+  impl_->retiredEngine.reset();
   impl_->hasPendingModel.store(false, std::memory_order_release);
-  impl_->pendingModel.reset();
+  impl_->pendingEngine.reset();
   impl_->pendingModelPath.clear();
   impl_->pendingClear.store(true, std::memory_order_release);
+  impl_->publishLatencyLocked();
   impl_->numQualityLevels = 0;
 }
 
@@ -459,7 +518,7 @@ bool NamProcessor::isModelLoaded() const
     return false;
   if (impl_->hasPendingModel.load(std::memory_order_acquire))
     return true;
-  return impl_->model != nullptr;
+  return impl_->engine != nullptr;
 }
 
 std::string NamProcessor::getCurrentModelPath() const
@@ -486,12 +545,12 @@ void NamProcessor::setQuality(double quality)
     return;
 
   impl_->quality = quality;
-  impl_->retiredModel.reset();
+  impl_->retiredEngine.reset();
 
-  if (impl_->hasPendingModel.load(std::memory_order_acquire))
-    impl_->applyQuality(impl_->pendingModel.get());
-  else
-    impl_->applyQuality(impl_->model.get());
+  if (impl_->hasPendingModel.load(std::memory_order_acquire) && impl_->pendingEngine)
+    impl_->applyQuality(impl_->pendingEngine->model.get());
+  else if (impl_->engine)
+    impl_->applyQuality(impl_->engine->model.get());
 }
 
 double NamProcessor::getQuality() const
@@ -511,9 +570,9 @@ NamModelMetadata NamProcessor::getModelMetadata() const
   const std::lock_guard<std::mutex> lock(impl_->swapMutex);
   if (impl_->pendingClear.load(std::memory_order_acquire))
     return {};
-  if (impl_->hasPendingModel.load(std::memory_order_acquire))
-    return readModelMetadata(impl_->pendingModel.get());
-  return readModelMetadata(impl_->model.get());
+  if (impl_->hasPendingModel.load(std::memory_order_acquire) && impl_->pendingEngine)
+    return readModelMetadata(impl_->pendingEngine->model.get());
+  return readModelMetadata(impl_->engine ? impl_->engine->model.get() : nullptr);
 }
 
 void NamProcessor::setCalibrateInput(bool enabled)
@@ -547,16 +606,14 @@ void NamProcessor::setSampleRate(double sampleRate)
   impl_->sampleRate = sampleRate;
   impl_->gainSmoothCoeff = gainSmoothingCoeff(sampleRate);
   impl_->wetMixStep = onOffFadeStep(sampleRate);
-  impl_->resetModel();
+  impl_->prepareEngines();
 }
 
 void NamProcessor::setMaxBlockSize(size_t maxBlockSize)
 {
   impl_->maxBlockSize = static_cast<int>(maxBlockSize);
-  impl_->inputBuffer.resize(maxBlockSize);
-  impl_->outputBuffer.resize(maxBlockSize);
   impl_->dryBuffer.resize(maxBlockSize);
-  impl_->resetModel();
+  impl_->prepareEngines();
 }
 
 void NamProcessor::process(const float* input, float* output, size_t numFrames)
@@ -568,7 +625,8 @@ void NamProcessor::process(const float* input, float* output, size_t numFrames)
 
   const float wetTarget = impl_->enabled.load(std::memory_order_relaxed) ? 1.0f : 0.0f;
 
-  if (!impl_->model)
+  NamEngine* engine = impl_->engine.get();
+  if (engine == nullptr)
   {
     impl_->currentWetMix = wetTarget;
     if (input != output)
@@ -579,7 +637,9 @@ void NamProcessor::process(const float* input, float* output, size_t numFrames)
   }
 
   const bool fullyOn = impl_->currentWetMix == 1.0f && wetTarget == 1.0f;
-  if (!fullyOn)
+  if (engine->latencySamples > 0)
+    engine->delayDry(input, impl_->dryBuffer.data(), numFrames);
+  else if (!fullyOn)
     std::copy(input, input + numFrames, impl_->dryBuffer.begin());
 
   impl_->runModel(input, output, numFrames);
@@ -590,7 +650,7 @@ void NamProcessor::process(const float* input, float* output, size_t numFrames)
 
 void NamProcessor::reset()
 {
-  impl_->resetModel();
+  impl_->resetEngines();
   impl_->currentInputGainLinear = 1.0f;
   impl_->currentOutputGainLinear = 1.0f;
   impl_->currentWetMix = impl_->enabled.load(std::memory_order_relaxed) ? 1.0f : 0.0f;
@@ -598,16 +658,21 @@ void NamProcessor::reset()
 
 int NamProcessor::getLatencySamples() const
 {
-  return 0;
+  return impl_->reportedLatency.load(std::memory_order_acquire);
+}
+
+int NamProcessor::getActiveLatencySamples() const
+{
+  return impl_->engine ? impl_->engine->latencySamples : 0;
 }
 
 double NamProcessor::getExpectedSampleRate() const
 {
   const std::lock_guard<std::mutex> lock(impl_->swapMutex);
-  if (impl_->hasPendingModel.load(std::memory_order_acquire) && impl_->pendingModel)
-    return impl_->pendingModel->GetExpectedSampleRate();
-  if (impl_->model)
-    return impl_->model->GetExpectedSampleRate();
+  if (impl_->hasPendingModel.load(std::memory_order_acquire) && impl_->pendingEngine)
+    return impl_->pendingEngine->model->GetExpectedSampleRate();
+  if (impl_->engine)
+    return impl_->engine->model->GetExpectedSampleRate();
   return 0.0;
 }
 

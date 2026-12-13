@@ -334,6 +334,10 @@ void OctoBassProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
   bassProcessor_.setSampleRate(sampleRate);
   bassProcessor_.setMaxBlockSize(static_cast<size_t>(samplesPerBlock));
   spectrumFifo_.reset();
+
+  const int latency = bassProcessor_.getLatencySamples();
+  setLatencySamples(latency);
+  DBG("OctoBASS prepared at " << sampleRate << " Hz, latency " << latency << " samples");
 }
 
 void OctoBassProcessor::releaseResources() {}

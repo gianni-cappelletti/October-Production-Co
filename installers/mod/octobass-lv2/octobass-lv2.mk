@@ -23,7 +23,8 @@ OCTOBASS_LV2_CONF_OPTS += -DOCTOBASS_NAM_A2_FAST=ON
 # a silent multi-minute step that drops the builder.mod.audio connection.
 # The archive goes where Buildroot looks before downloading: $(DL_DIR) on 2016.02,
 # the per-package $(PKG)_DL_DIR on 2023.11 (darkglass-anagram), which defines _DL_SUBDIR.
-OCTOBASS_LV2_SUBMODULES = third_party/WDL third_party/pffft third_party/lv2 third_party/NeuralAmpModelerCore
+OCTOBASS_LV2_SUBMODULES = third_party/WDL third_party/pffft third_party/lv2 third_party/NeuralAmpModelerCore \
+	third_party/AudioDSPTools
 OCTOBASS_LV2_SOURCE_ARCHIVE = $(if $(OCTOBASS_LV2_DL_SUBDIR),$(OCTOBASS_LV2_DL_DIR),$(DL_DIR))/$(OCTOBASS_LV2_SOURCE)
 
 define OCTOBASS_LV2_DOWNLOAD_USED_SUBMODULES

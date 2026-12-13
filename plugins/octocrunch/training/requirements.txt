@@ -1,0 +1,5 @@
+neural-amp-modeler==0.13.0
+torch==2.15.0
+pytorch-lightning==2.6.1
+numpy==2.5.5
+wavio==0.0.9
