@@ -67,8 +67,8 @@ help: header-opc
 	@echo "  make octobass-lv2     - Build and install OctoBASS LV2 plugin (MOD Audio)"
 	@echo "  make octobass-lv2-ttl - Regenerate the committed OctoBASS LV2 plugin TTL"
 	@echo "  make octobass-lv2-modgui - Regenerate the committed OctoBASS modgui assets"
-	@echo "  make octocrunch       - Build all OctoCrunch formats (JUCE)"
-	@echo "  make octocrunch-juce  - Build and install OctoCrunch JUCE plugin"
+	@echo "  make octocrunch       - Build all OctoCRUNCH formats (JUCE)"
+	@echo "  make octocrunch-juce  - Build and install OctoCRUNCH JUCE plugin"
 	@echo "  make octobass-mod-desktop - Install OctoBASS LV2 and bundled tones into MOD Desktop (macOS)"
 	@echo "  make mod-sim          - Run mod-ui + mod-host with OctoBASS in a container (http://localhost:18888)"
 	@echo "  make mod-sim-check    - Run browser UI checks against a running mod-sim"
@@ -86,9 +86,9 @@ help: header-opc
 	@echo "  make test-octobass-core - Run octobass-core unit tests"
 	@echo "  make test-octobass-juce - Run OctoBASS JUCE plugin tests"
 	@echo "  make test-octobass-lv2  - Run OctoBASS LV2 plugin tests"
-	@echo "  make test-octocrunch    - Run all OctoCrunch tests"
+	@echo "  make test-octocrunch    - Run all OctoCRUNCH tests"
 	@echo "  make test-octocrunch-core - Run octocrunch-core unit tests"
-	@echo "  make test-octocrunch-juce - Run OctoCrunch JUCE plugin tests"
+	@echo "  make test-octocrunch-juce - Run OctoCRUNCH JUCE plugin tests"
 	@echo ""
 	@echo "Benchmarks:"
 	@echo "  make bench-octobass-core - Build the octobass-core real-time load benchmark"
@@ -193,11 +193,11 @@ endif
 	@echo "  VST3: ~/Library/Audio/Plug-Ins/VST3/OctoBASS.vst3"
 	@echo "  AU:   ~/Library/Audio/Plug-Ins/Components/OctoBASS.component"
 
-# ── OctoCrunch aggregate ───────────────────────────────────────
+# ── OctoCRUNCH aggregate ───────────────────────────────────────
 octocrunch: octocrunch-juce
 
 octocrunch-juce: header-octocrunch
-	@echo "Building and installing OctoCrunch JUCE plugin (Release)..."
+	@echo "Building and installing OctoCRUNCH JUCE plugin (Release)..."
 ifeq ($(UNAME_S),Darwin)
 	@echo "  Target architecture: $(HOST_ARCH)"
 endif
@@ -211,29 +211,29 @@ endif
 		-DBUILD_OCTOBASS_JUCE=OFF \
 		-DBUILD_OCTOCRUNCH_JUCE=ON \
 		$(MACOS_ARCH_FLAG)
-	@cmake --build build/release-octocrunch-juce --target OctoCrunch_All --config Release -j$(NPROC)
+	@cmake --build build/release-octocrunch-juce --target OctoCRUNCH_All --config Release -j$(NPROC)
 	@echo ""
 	@echo "Installing plugins to system directories..."
-	@if [ -e ~/Library/Audio/Plug-Ins/VST3/OctoCrunch.vst3 ] && [ ! -w ~/Library/Audio/Plug-Ins/VST3/OctoCrunch.vst3 ]; then \
+	@if [ -e ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3 ] && [ ! -w ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3 ]; then \
 		echo ""; \
 		echo "Error: Existing VST3 plugin is not writable (may be owned by root)."; \
 		echo "Please remove it first:"; \
-		echo "  sudo rm -rf ~/Library/Audio/Plug-Ins/VST3/OctoCrunch.vst3"; \
-		echo "  sudo rm -rf ~/Library/Audio/Plug-Ins/Components/OctoCrunch.component"; \
+		echo "  sudo rm -rf ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3"; \
+		echo "  sudo rm -rf ~/Library/Audio/Plug-Ins/Components/OctoCRUNCH.component"; \
 		echo "Then run: make octocrunch-juce"; \
 		echo ""; \
 		exit 1; \
 	fi
-	@cp -rf build/release-octocrunch-juce/plugins/octocrunch/juce/OctoCrunch_artefacts/Release/VST3/OctoCrunch.vst3 \
+	@cp -rf build/release-octocrunch-juce/plugins/octocrunch/juce/OctoCRUNCH_artefacts/Release/VST3/OctoCRUNCH.vst3 \
 		~/Library/Audio/Plug-Ins/VST3/
 	@echo "  VST3 installed"
-	@cp -rf build/release-octocrunch-juce/plugins/octocrunch/juce/OctoCrunch_artefacts/Release/AU/OctoCrunch.component \
+	@cp -rf build/release-octocrunch-juce/plugins/octocrunch/juce/OctoCRUNCH_artefacts/Release/AU/OctoCRUNCH.component \
 		~/Library/Audio/Plug-Ins/Components/
 	@echo "  AU installed"
 	@echo ""
-	@echo "OctoCrunch JUCE plugin installed:"
-	@echo "  VST3: ~/Library/Audio/Plug-Ins/VST3/OctoCrunch.vst3"
-	@echo "  AU:   ~/Library/Audio/Plug-Ins/Components/OctoCrunch.component"
+	@echo "OctoCRUNCH JUCE plugin installed:"
+	@echo "  VST3: ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3"
+	@echo "  AU:   ~/Library/Audio/Plug-Ins/Components/OctoCRUNCH.component"
 
 ifeq ($(UNAME_S),Darwin)
     LV2_INSTALL_DIR := $(HOME)/Library/Audio/Plug-Ins/LV2
@@ -352,7 +352,7 @@ test-octocrunch-juce:
 	@rm -rf build/test-octocrunch-juce
 	@cmake --preset test-octocrunch-juce
 	@cmake --build build/test-octocrunch-juce --target octocrunch-plugin-tests -j$(NPROC)
-	@echo "Running OctoCrunch JUCE plugin tests..."
+	@echo "Running OctoCRUNCH JUCE plugin tests..."
 	@$(TEST_RUNNER) ./build/test-octocrunch-juce/plugins/octocrunch/juce/tests/octocrunch-plugin-tests
 
 test-octobass-core:

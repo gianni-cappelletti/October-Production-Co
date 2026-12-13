@@ -26,8 +26,8 @@ const juce::Colour kPanelText(0xffe6e4de);
 
 }  // namespace
 
-OctoCrunchEditor::OctoCrunchEditor(OctoCrunchProcessor& processor)
-    : AudioProcessorEditor(processor), processor_(processor)
+OctoCrunchEditor::OctoCrunchEditor(OctoCrunchProcessor& crunchProcessor)
+    : AudioProcessorEditor(crunchProcessor), processor_(crunchProcessor)
 {
   setLookAndFeel(&knobLookAndFeel_);
 
@@ -108,7 +108,7 @@ void OctoCrunchEditor::paint(juce::Graphics& g)
 
   g.setColour(kPanelText);
   g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
-  g.drawText("OctoCrunch", getLocalBounds().removeFromTop(kTitleHeight).withTrimmedTop(8),
+  g.drawText("OctoCRUNCH", getLocalBounds().removeFromTop(kTitleHeight).withTrimmedTop(8),
              juce::Justification::centred);
 
   const auto knob = gainKnob_.getBounds().toFloat();
@@ -125,11 +125,12 @@ void OctoCrunchEditor::paint(juce::Graphics& g)
   }
 
   g.setFont(juce::FontOptions(11.0f));
-  for (const auto& [text, knob] :
+  for (const auto& [text, trimKnob] :
        {std::pair{"INPUT", &inputTrimKnob_}, std::pair{"OUTPUT", &outputTrimKnob_}})
-    g.drawText(text,
-               knob->getBounds().withHeight(kTrimCaptionHeight).translated(0, -kTrimCaptionHeight),
-               juce::Justification::centred);
+    g.drawText(
+        text,
+        trimKnob->getBounds().withHeight(kTrimCaptionHeight).translated(0, -kTrimCaptionHeight),
+        juce::Justification::centred);
 
   if (logo_.isValid())
   {

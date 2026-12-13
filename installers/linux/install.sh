@@ -16,7 +16,7 @@ Usage: $0 [OPTIONS]
 
   --all         Install all plugins without prompting
   --octobass    Install OctoBASS without prompting
-  --octocrunch  Install OctoCrunch without prompting
+  --octocrunch  Install OctoCRUNCH without prompting
   --octobir     Install OctobIR without prompting
   -h, --help    Show this help and exit
 
@@ -52,7 +52,7 @@ echo "========================================"
 echo
 
 prompt_for INSTALL_OCTOBASS OctoBASS
-prompt_for INSTALL_OCTOCRUNCH OctoCrunch
+prompt_for INSTALL_OCTOCRUNCH OctoCRUNCH
 prompt_for INSTALL_OCTOBIR  OctobIR
 
 if [ "$INSTALL_OCTOBASS" != "yes" ] && [ "$INSTALL_OCTOCRUNCH" != "yes" ] &&
@@ -73,11 +73,11 @@ if [ "$INSTALL_OCTOBASS" = "yes" ]; then
 fi
 
 if [ "$INSTALL_OCTOCRUNCH" = "yes" ]; then
-    if [ -d "$SCRIPT_DIR/OctoCrunch.vst3" ]; then
-        echo "Installing OctoCrunch to $VST3_DIR"
-        cp -r "$SCRIPT_DIR/OctoCrunch.vst3" "$VST3_DIR/"
+    if [ -d "$SCRIPT_DIR/OctoCRUNCH.vst3" ]; then
+        echo "Installing OctoCRUNCH to $VST3_DIR"
+        cp -r "$SCRIPT_DIR/OctoCRUNCH.vst3" "$VST3_DIR/"
     else
-        echo "Warning: OctoCrunch.vst3 not found alongside install.sh, skipping"
+        echo "Warning: OctoCRUNCH.vst3 not found alongside install.sh, skipping"
     fi
 fi
 

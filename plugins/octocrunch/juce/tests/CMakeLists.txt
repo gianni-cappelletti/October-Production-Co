@@ -31,14 +31,14 @@ target_compile_definitions(octocrunch-plugin-tests
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
-        JucePlugin_Name="OctoCrunch"
+        JucePlugin_Name="OctoCRUNCH"
         JucePlugin_VersionString="${PROJECT_VERSION}"
 )
 
 target_link_libraries(octocrunch-plugin-tests
     PRIVATE
         octocrunch-test-support
-        OctoCrunch_Model
+        OctoCRUNCH_Model
         juce-ui-shared
         October_SharedResources
         juce::juce_audio_utils

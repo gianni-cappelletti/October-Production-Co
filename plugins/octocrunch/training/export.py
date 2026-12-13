@@ -1,5 +1,5 @@
 """
-Export an OctoCrunch training checkpoint to a .nam file.
+Export an OctoCRUNCH training checkpoint to a .nam file.
 
 The training-time output normalization is undone exactly as train.py does on
 export, by replaying the run's data config.

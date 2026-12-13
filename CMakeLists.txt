@@ -25,7 +25,7 @@ endif()
 set(OPC_VERSION_FULL "${OPC_VERSION_FULL}" CACHE STRING "Full version string" FORCE)
 set(OCTOBIR_VERSION ${OPC_VERSION_NUMERIC} CACHE STRING "OctobIR version (numeric)" FORCE)
 set(OCTOBASS_VERSION ${OPC_VERSION_NUMERIC} CACHE STRING "OctoBASS version (numeric)" FORCE)
-set(OCTOCRUNCH_VERSION ${OPC_VERSION_NUMERIC} CACHE STRING "OctoCrunch version (numeric)" FORCE)
+set(OCTOCRUNCH_VERSION ${OPC_VERSION_NUMERIC} CACHE STRING "OctoCRUNCH version (numeric)" FORCE)
 
 # Plugin selection
 option(BUILD_OCTOBIR "Build OctobIR plugin" ON)
@@ -34,7 +34,7 @@ option(BUILD_OCTOBIR_VCV "Build OctobIR VCV plugin" ON)
 option(BUILD_OCTOBASS "Build OctoBASS plugin" ON)
 option(BUILD_OCTOBASS_JUCE "Build OctoBASS JUCE plugin" ON)
 option(BUILD_OCTOBASS_LV2 "Build OctoBASS LV2 plugin (MOD Audio)" OFF)
-option(BUILD_OCTOCRUNCH_JUCE "Build OctoCrunch JUCE plugin" ON)
+option(BUILD_OCTOCRUNCH_JUCE "Build OctoCRUNCH JUCE plugin" ON)
 
 # Test selection
 option(BUILD_OCTOBIR_CORE_TESTS "Build OctobIR core library tests" OFF)
@@ -44,8 +44,8 @@ option(BUILD_OCTOBASS_JUCE_TESTS "Build OctoBASS JUCE plugin tests" OFF)
 option(BUILD_OCTOBASS_CORE_TESTS "Build OctoBASS core library tests" OFF)
 option(BUILD_OCTOBASS_LV2_TESTS "Build OctoBASS LV2 plugin tests" OFF)
 option(BUILD_OCTOBASS_LV2_MODGUI_RENDERER "Build the OctoBASS modgui asset renderer" OFF)
-option(BUILD_OCTOCRUNCH_CORE_TESTS "Build OctoCrunch core library tests" OFF)
-option(BUILD_OCTOCRUNCH_JUCE_TESTS "Build OctoCrunch JUCE plugin tests" OFF)
+option(BUILD_OCTOCRUNCH_CORE_TESTS "Build OctoCRUNCH core library tests" OFF)
+option(BUILD_OCTOCRUNCH_JUCE_TESTS "Build OctoCRUNCH JUCE plugin tests" OFF)
 
 # JUCE framework (shared by all JUCE plugins and their tests)
 if(BUILD_OCTOBIR_JUCE OR BUILD_OCTOBASS_JUCE OR BUILD_OCTOCRUNCH_JUCE OR
@@ -91,7 +91,7 @@ if(BUILD_OCTOBASS_LV2 OR BUILD_OCTOBASS_LV2_TESTS OR BUILD_OCTOBASS_LV2_MODGUI_R
     add_subdirectory(plugins/octobass/lv2)
 endif()
 
-# OctoCrunch
+# OctoCRUNCH
 if(BUILD_OCTOCRUNCH_JUCE OR BUILD_OCTOCRUNCH_CORE_TESTS OR BUILD_OCTOCRUNCH_JUCE_TESTS)
     add_subdirectory(libs/octocrunch-core)
 endif()

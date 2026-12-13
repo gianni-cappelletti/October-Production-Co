@@ -165,7 +165,7 @@ CrunchProcessor::CrunchProcessor(std::string_view modelJson) : impl_(std::make_u
     channel.model = loadNamModelFromJson(modelJson);
     if (channel.model->NumInputChannels() != 2 || channel.model->NumOutputChannels() != 1)
       throw std::invalid_argument(
-          "OctoCrunch model must take audio and knob inputs and give one output");
+          "OctoCRUNCH model must take audio and knob inputs and give one output");
     channel.settingOneModel = loadNamModelFromJson(modelJson);
   }
   const double expectedRate = impl_->channels[0].model->GetExpectedSampleRate();

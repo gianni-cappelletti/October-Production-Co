@@ -162,7 +162,7 @@ Note: VCV Rack plugins MUST be GPL-3.0 or later by VCV Rack requirements.
 Full license: https://www.gnu.org/licenses/gpl-3.0.html
 
 
-9. NeuralAmpModelerCore (OctoBASS and OctoCrunch)
+9. NeuralAmpModelerCore (OctoBASS and OctoCRUNCH)
 --------------------------------------------------
 Copyright (c) 2023 Steven Atkinson
 Source: https://github.com/sdatkinson/NeuralAmpModelerCore
@@ -170,7 +170,7 @@ Source: https://github.com/sdatkinson/NeuralAmpModelerCore
 License: MIT
 
 Used for: Neural amp modeling in the OctoBASS high-frequency chain and the
-OctoCrunch preamp model
+OctoCRUNCH preamp model
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -191,7 +191,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-10. Eigen (via NeuralAmpModelerCore, OctoBASS and OctoCrunch)
+10. Eigen (via NeuralAmpModelerCore, OctoBASS and OctoCRUNCH)
 --------------------------------------------------------------
 Source: https://eigen.tuxfamily.org/
 
@@ -208,7 +208,7 @@ GPL-compatible.
 Full MPL-2.0 text: https://www.mozilla.org/en-US/MPL/2.0/
 
 
-11. nlohmann/json (via NeuralAmpModelerCore, OctoBASS and OctoCrunch)
+11. nlohmann/json (via NeuralAmpModelerCore, OctoBASS and OctoCRUNCH)
 ----------------------------------------------------------------------
 Copyright (c) 2013-2025 Niels Lohmann <https://nlohmann.me>
 Source: https://github.com/nlohmann/json
@@ -263,7 +263,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 
-13. AudioDSPTools (OctoBASS and OctoCrunch)
+13. AudioDSPTools (OctoBASS and OctoCRUNCH)
 -------------------------------------------
 Copyright (c) 2023 Steven Atkinson
 Source: https://github.com/sdatkinson/AudioDSPTools

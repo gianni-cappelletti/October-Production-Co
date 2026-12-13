@@ -82,10 +82,10 @@ std::vector<std::vector<float>> renderThroughPlugin(OctoCrunchProcessor& process
 
 }  // namespace
 
-TEST(OctoCrunchProcessorTest, IsNamedOctoCrunch)
+TEST(OctoCrunchProcessorTest, IsNamedOctoCRUNCH)
 {
   OctoCrunchProcessor processor;
-  EXPECT_EQ(processor.getName(), "OctoCrunch");
+  EXPECT_EQ(processor.getName(), "OctoCRUNCH");
   EXPECT_TRUE(processor.hasEditor());
   EXPECT_FALSE(processor.acceptsMidi());
   EXPECT_FALSE(processor.producesMidi());

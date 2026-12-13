@@ -1,5 +1,5 @@
 """
-Knob-conditioned NAM WaveNet for OctoCrunch.
+Knob-conditioned NAM WaveNet for OctoCRUNCH.
 
 The model takes two input channels: audio and the gain knob position. The
 exported .nam is a plain NAM "WaveNet" with "in_channels": 2, which
@@ -214,7 +214,7 @@ class KnobLightningModule(LightningModule):
 
 
 def load_knob_model(nam_path) -> KnobWaveNet:
-    """Rebuilds an exported OctoCrunch .nam as a KnobWaveNet for evaluation."""
+    """Rebuilds an exported OctoCRUNCH .nam as a KnobWaveNet for evaluation."""
     from nam.models._from_nam import _convert_nam_layer_array_config
 
     exported = json.loads(Path(nam_path).read_text())

@@ -1,5 +1,5 @@
 """
-Compare an exported OctoCrunch model with the reamp captures and with the
+Compare an exported OctoCRUNCH model with the reamp captures and with the
 discrete per-setting NAM models, on the v3 validation segment.
 
 For each integer setting k it reports:
@@ -78,7 +78,7 @@ def run_knob(model, audio: torch.Tensor, knob: float) -> np.ndarray:
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("--model", type=Path, required=True, help="Exported OctoCrunch .nam")
+    parser.add_argument("--model", type=Path, required=True, help="Exported OctoCRUNCH .nam")
     parser.add_argument("--input", type=Path, required=True, help="NAM v3 input.wav")
     parser.add_argument("--outputs-dir", type=Path, required=True)
     parser.add_argument("--discrete-dir", type=Path, required=True, help="Folder of G01..G10 .nam")

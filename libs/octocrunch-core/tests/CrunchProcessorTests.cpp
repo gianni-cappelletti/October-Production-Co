@@ -402,7 +402,7 @@ TEST_P(HostSampleRateTest, SoundsTheSameAsAtModelRate)
 }
 
 INSTANTIATE_TEST_SUITE_P(CommonRates, HostSampleRateTest,
-                         ::testing::Values(44100.0, 88200.0, 96000.0, 192000.0),
+                         ::testing::Values(22050.0, 32000.0, 44100.0, 88200.0, 96000.0, 192000.0),
                          [](const auto& info)
                          { return std::to_string(static_cast<int>(info.param)) + "Hz"; });
 

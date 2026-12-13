@@ -626,7 +626,7 @@ jobs:
         cmake --build build/release --target OctoBASS_All -j
 
   test-octocrunch-core:
-    name: Run OctoCrunch Core Tests
+    name: Run OctoCRUNCH Core Tests
     runs-on: ubuntu-latest
     needs: [lint]
 
@@ -644,14 +644,14 @@ jobs:
     - name: Configure CMake
       run: cmake --preset test-octocrunch-core -G Ninja
 
-    - name: Build OctoCrunch core tests
+    - name: Build OctoCRUNCH core tests
       run: cmake --build build/test-octocrunch-core --target octocrunch-core-tests -j
 
-    - name: Run OctoCrunch core tests
+    - name: Run OctoCRUNCH core tests
       run: ASAN_OPTIONS=detect_leaks=1 ./build/test-octocrunch-core/libs/octocrunch-core/tests/octocrunch-core-tests
 
   test-octocrunch-juce:
-    name: Run OctoCrunch JUCE Tests
+    name: Run OctoCRUNCH JUCE Tests
     runs-on: ubuntu-latest
     needs: [lint]
 
@@ -686,14 +686,14 @@ jobs:
     - name: Configure CMake
       run: cmake --preset test-octocrunch-juce -G Ninja
 
-    - name: Build OctoCrunch JUCE tests
+    - name: Build OctoCRUNCH JUCE tests
       run: cmake --build build/test-octocrunch-juce --target octocrunch-plugin-tests -j
 
-    - name: Run OctoCrunch JUCE tests
+    - name: Run OctoCRUNCH JUCE tests
       run: ASAN_OPTIONS=detect_leaks=1 ./build/test-octocrunch-juce/plugins/octocrunch/juce/tests/octocrunch-plugin-tests
 
   test-octocrunch-core-windows:
-    name: Run OctoCrunch Core Tests (Windows)
+    name: Run OctoCRUNCH Core Tests (Windows)
     runs-on: windows-latest
     needs: [lint]
 
@@ -713,16 +713,16 @@ jobs:
       shell: bash
       run: cmake --preset test-octocrunch-core-windows -G Ninja
 
-    - name: Build OctoCrunch core tests
+    - name: Build OctoCRUNCH core tests
       shell: bash
       run: cmake --build build/test-octocrunch-core-windows --target octocrunch-core-tests -j
 
-    - name: Run OctoCrunch core tests
+    - name: Run OctoCRUNCH core tests
       shell: bash
       run: ./build/test-octocrunch-core-windows/libs/octocrunch-core/tests/octocrunch-core-tests.exe
 
   test-octocrunch-juce-windows:
-    name: Run OctoCrunch JUCE Tests (Windows)
+    name: Run OctoCRUNCH JUCE Tests (Windows)
     runs-on: windows-latest
     needs: [lint]
 
@@ -742,16 +742,16 @@ jobs:
       shell: bash
       run: cmake --preset test-octocrunch-juce-windows -G Ninja
 
-    - name: Build OctoCrunch JUCE tests
+    - name: Build OctoCRUNCH JUCE tests
       shell: bash
       run: cmake --build build/test-octocrunch-juce-windows --target octocrunch-plugin-tests -j
 
-    - name: Run OctoCrunch JUCE tests
+    - name: Run OctoCRUNCH JUCE tests
       shell: bash
       run: ./build/test-octocrunch-juce-windows/plugins/octocrunch/juce/tests/octocrunch-plugin-tests.exe
 
   build-octocrunch-juce:
-    name: Build OctoCrunch JUCE Plugin
+    name: Build OctoCRUNCH JUCE Plugin
     runs-on: ubuntu-latest
     needs: [lint]
 
@@ -783,13 +783,13 @@ jobs:
           libglu1-mesa-dev \
           mesa-common-dev
 
-    - name: Build OctoCrunch JUCE Plugin
+    - name: Build OctoCRUNCH JUCE Plugin
       run: |
         cmake --preset dev-octocrunch -G Ninja
-        cmake --build build/dev-octocrunch --target OctoCrunch_All -j
+        cmake --build build/dev-octocrunch --target OctoCRUNCH_All -j
 
   build-octocrunch-juce-windows:
-    name: Build OctoCrunch JUCE Plugin (Windows)
+    name: Build OctoCRUNCH JUCE Plugin (Windows)
     runs-on: windows-latest
     needs: [lint]
 
@@ -805,7 +805,7 @@ jobs:
     - name: Install CMake
       uses: lukka/get-cmake@latest
 
-    - name: Build OctoCrunch JUCE Plugin
+    - name: Build OctoCRUNCH JUCE Plugin
       shell: bash
       run: |
         cmake --preset release \
@@ -814,4 +814,4 @@ jobs:
           -DBUILD_OCTOBIR_JUCE=OFF \
           -DBUILD_OCTOBIR_VCV=OFF \
           -G Ninja
-        cmake --build build/release --target OctoCrunch_All -j
+        cmake --build build/release --target OctoCRUNCH_All -j

@@ -1,5 +1,5 @@
 """
-Train the OctoCrunch knob-conditioned NAM model from per-setting reamp captures.
+Train the OctoCRUNCH knob-conditioned NAM model from per-setting reamp captures.
 
 Every capture must be aligned to the same NAM v3 input file. Splits follow the
 NAM trainer's v3 layout: training audio is [480000, -432000), validation is the

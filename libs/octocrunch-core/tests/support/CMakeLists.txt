@@ -15,7 +15,7 @@ target_compile_definitions(octocrunch-test-support
   PUBLIC
     TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data"
   PRIVATE
-    OCTOCRUNCH_MODEL_PATH="${CMAKE_SOURCE_DIR}/plugins/octocrunch/model/OctoCrunch.nam"
+    OCTOCRUNCH_MODEL_PATH="${CMAKE_SOURCE_DIR}/plugins/octocrunch/model/OctoCRUNCH.nam"
 )
 
 target_link_libraries(octocrunch-test-support

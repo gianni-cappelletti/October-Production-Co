@@ -205,7 +205,7 @@
     },
     {
       "name": "dev-octocrunch",
-      "displayName": "OctoCrunch Development",
+      "displayName": "OctoCRUNCH Development",
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/dev-octocrunch",
       "cacheVariables": {
@@ -218,7 +218,7 @@
     },
     {
       "name": "test-octocrunch-core",
-      "displayName": "OctoCrunch Core Tests",
+      "displayName": "OctoCRUNCH Core Tests",
       "inherits": ["_dev-base", "_asan"],
       "binaryDir": "${sourceDir}/build/test-octocrunch-core",
       "cacheVariables": {
@@ -233,7 +233,7 @@
     },
     {
       "name": "test-octocrunch-juce",
-      "displayName": "OctoCrunch JUCE Tests",
+      "displayName": "OctoCRUNCH JUCE Tests",
       "inherits": ["_dev-base", "_asan"],
       "binaryDir": "${sourceDir}/build/test-octocrunch-juce",
       "cacheVariables": {
@@ -319,7 +319,7 @@
     },
     {
       "name": "test-octocrunch-core-windows",
-      "displayName": "OctoCrunch Core Tests (Windows, no ASan)",
+      "displayName": "OctoCRUNCH Core Tests (Windows, no ASan)",
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/test-octocrunch-core-windows",
       "cacheVariables": {
@@ -334,7 +334,7 @@
     },
     {
       "name": "test-octocrunch-juce-windows",
-      "displayName": "OctoCrunch JUCE Tests (Windows, no ASan)",
+      "displayName": "OctoCRUNCH JUCE Tests (Windows, no ASan)",
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/test-octocrunch-juce-windows",
       "cacheVariables": {

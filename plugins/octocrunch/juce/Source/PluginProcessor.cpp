@@ -12,8 +12,8 @@ namespace
 
 std::string_view embeddedModel()
 {
-  return {OctoCrunchModel::OctoCrunch_nam,
-          static_cast<std::size_t>(OctoCrunchModel::OctoCrunch_namSize)};
+  return {OctoCrunchModel::OctoCRUNCH_nam,
+          static_cast<std::size_t>(OctoCrunchModel::OctoCRUNCH_namSize)};
 }
 
 juce::String decibelText(float decibels)
@@ -134,7 +134,7 @@ void OctoCrunchProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
   pushParametersToCore();
   crunch_.prepare(sampleRate, samplesPerBlock, numChannels);
   setLatencySamples(crunch_.getLatencySamples());
-  DBG("OctoCrunch prepared: " + juce::String(sampleRate) + " Hz, " + juce::String(samplesPerBlock) +
+  DBG("OctoCRUNCH prepared: " + juce::String(sampleRate) + " Hz, " + juce::String(samplesPerBlock) +
       " samples, " + juce::String(numChannels) + " channel(s), latency " +
       juce::String(getLatencySamples()) + " samples");
 }
@@ -199,7 +199,7 @@ void OctoCrunchProcessor::setStateInformation(const void* data, int sizeInBytes)
   const std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
   if (xml == nullptr || !xml->hasTagName(apvts_.state.getType()))
   {
-    DBG("Ignoring OctoCrunch state that is not a saved parameter tree");
+    DBG("Ignoring OctoCRUNCH state that is not a saved parameter tree");
     return;
   }
   apvts_.replaceState(juce::ValueTree::fromXml(*xml));

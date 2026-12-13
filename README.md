@@ -1,11 +1,11 @@
 
 ## October Production Co.
 
-Hey there! Welcome to the repo. There are three plugins in here at the moment: OctobIR, OctoBASS and OctoCrunch. 
+Hey there! Welcome to the repo. There are three plugins in here at the moment: OctobIR, OctoBASS and OctoCRUNCH. 
 
 - OctobIR is a dual impulse response loader with static and dynamic blending modes. Load up two different guitar cabs and blend between them statically, based on the guitar input volume, or even based on an external sidechain! 
 - OctoBASS seeks to be an all-in-one bass plugin, akin to modern metal bass splitting plugins that have compression for the low end and distortion for the high end. Set the crossover frequency, compress the low end to sit well in a mix, and apply a NAM capture to the high band for an infinite amount of distortion options. It's intended to be a free open source alternative to modern bass plugins like Neural DSP's Parallax. 
-- OctoCrunch is a preamp saturator modeled on the preamp of an Akai 4000DS reel-to-reel tape deck. One knob-conditioned NAM model, trained on reamps of the hardware at each tick from 1 to 10, covers the gain knob's range; between ticks 1 and 2, where there are no captures, the output blends the model at 1 and 2 so the level rises evenly in dB. Input and output trims (-24 to +24 dB) are clean gain before and after the preamp. Mono or stereo.
+- OctoCRUNCH is a preamp saturator modeled on the preamp of an Akai 4000DS reel-to-reel tape deck. One knob-conditioned NAM model, trained on reamps of the hardware at each tick from 1 to 10, covers the gain knob's range; between ticks 1 and 2, where there are no captures, the output blends the model at 1 and 2 so the level rises evenly in dB. Input and output trims (-24 to +24 dB) are clean gain before and after the preamp. Mono or stereo.
 
 ### OctobIR
 <img src="docs/media/octobir_ui.png" alt="OctobIR" width="583">
@@ -13,8 +13,8 @@ Hey there! Welcome to the repo. There are three plugins in here at the moment: O
 ### OctoBASS
 <img src="docs/media/octobass_ui.png" alt="OctoBASS" width="762">
 
-### OctoCrunch
-<img src="docs/media/octocrunch_ui.png" alt="OctoCrunch" width="220">
+### OctoCRUNCH
+<img src="docs/media/octocrunch_ui.png" alt="OctoCRUNCH" width="220">
 
 ### Included Tones
 
@@ -48,7 +48,7 @@ Slot on/off parameters are host-automatable and can be mapped to a MIDI controll
 |--------|------|----|----------|
 | OctobIR | macOS, Windows, Linux | macOS | macOS, Windows, Linux |
 | OctoBASS | macOS, Windows, Linux | macOS | -- |
-| OctoCrunch | macOS, Windows, Linux | macOS | -- |
+| OctoCRUNCH | macOS, Windows, Linux | macOS | -- |
 
 ## Installation
 
@@ -61,12 +61,12 @@ Download the latest release for your platform from [GitHub Releases](https://git
 2. Open the DMG and run the installer
 3. Apple will try and block it as untrusted, as I am not going to pay them $99 a year for package signing rights on a FOSS project at this stage.
 4. Go to System settings and allow the install anyway to complete setup
-5. In the installer, choose which plugins and formats to install (OctoBASS VST3/AU, OctoCrunch VST3/AU, OctobIR VST3/AU)
+5. In the installer, choose which plugins and formats to install (OctoBASS VST3/AU, OctoCRUNCH VST3/AU, OctobIR VST3/AU)
 
 **Windows**
 1. Download `OctoberPluginsSuite-<version>-Windows.exe`
 2. Run the installer
-3. In the components step, choose which plugins to install (OctoBASS, OctoCrunch, OctobIR, or any combination)
+3. In the components step, choose which plugins to install (OctoBASS, OctoCRUNCH, OctobIR, or any combination)
 4. Follow the installation wizard
 5. VST3 plugins will be installed to `C:\Program Files\Common Files\VST3\`
 
@@ -104,7 +104,7 @@ make octobir-juce    # Build and install OctobIR JUCE plugins (VST3 + AU)
 make octobir-vcv     # Build and install OctobIR VCV Rack plugin
 make octobass-juce   # Build and install OctoBASS JUCE plugins (VST3 + AU)
 make octobass-lv2    # Build and install OctoBASS LV2 plugin (MOD Audio)
-make octocrunch-juce # Build and install OctoCrunch JUCE plugins (VST3 + AU)
+make octocrunch-juce # Build and install OctoCRUNCH JUCE plugins (VST3 + AU)
 ```
 
 **Note**: If you previously installed via the packaged installer, remove the old plugins first:
@@ -117,9 +117,9 @@ sudo rm -rf ~/Library/Audio/Plug-Ins/Components/OctobIR.component
 sudo rm -rf ~/Library/Audio/Plug-Ins/VST3/OctoBASS.vst3
 sudo rm -rf ~/Library/Audio/Plug-Ins/Components/OctoBASS.component
 
-# OctoCrunch
-sudo rm -rf ~/Library/Audio/Plug-Ins/VST3/OctoCrunch.vst3
-sudo rm -rf ~/Library/Audio/Plug-Ins/Components/OctoCrunch.component
+# OctoCRUNCH
+sudo rm -rf ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3
+sudo rm -rf ~/Library/Audio/Plug-Ins/Components/OctoCRUNCH.component
 ```
 
 Installed locations:

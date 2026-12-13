@@ -1,6 +1,6 @@
-# OctoCrunch model training
+# OctoCRUNCH model training
 
-Trains the knob-conditioned NAM model shipped in `plugins/octocrunch/model/OctoCrunch.nam`.
+Trains the knob-conditioned NAM model shipped in `plugins/octocrunch/model/OctoCRUNCH.nam`.
 
 The plugin's preamp is one NAM WaveNet with two input channels: audio and the gain knob
 position. The exported file is a standard NAM `WaveNet` with `"in_channels": 2`, which the
