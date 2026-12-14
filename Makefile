@@ -134,9 +134,11 @@ endif
 		echo ""; \
 		exit 1; \
 	fi
+	@rm -rf ~/Library/Audio/Plug-Ins/VST3/OctobIR.vst3
 	@cp -rf build/release-juce/plugins/octobir/juce/OctobIR_artefacts/Release/VST3/OctobIR.vst3 \
 		~/Library/Audio/Plug-Ins/VST3/
 	@echo "  VST3 installed"
+	@rm -rf ~/Library/Audio/Plug-Ins/Components/OctobIR.component
 	@cp -rf build/release-juce/plugins/octobir/juce/OctobIR_artefacts/Release/AU/OctobIR.component \
 		~/Library/Audio/Plug-Ins/Components/
 	@echo "  AU installed"
@@ -182,9 +184,11 @@ endif
 		echo ""; \
 		exit 1; \
 	fi
+	@rm -rf ~/Library/Audio/Plug-Ins/VST3/OctoBASS.vst3
 	@cp -rf build/release-octobass-juce/plugins/octobass/juce/OctoBASS_artefacts/Release/VST3/OctoBASS.vst3 \
 		~/Library/Audio/Plug-Ins/VST3/
 	@echo "  VST3 installed"
+	@rm -rf ~/Library/Audio/Plug-Ins/Components/OctoBASS.component
 	@cp -rf build/release-octobass-juce/plugins/octobass/juce/OctoBASS_artefacts/Release/AU/OctoBASS.component \
 		~/Library/Audio/Plug-Ins/Components/
 	@echo "  AU installed"
@@ -224,9 +228,11 @@ endif
 		echo ""; \
 		exit 1; \
 	fi
+	@rm -rf ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3
 	@cp -rf build/release-octocrunch-juce/plugins/octocrunch/juce/OctoCRUNCH_artefacts/Release/VST3/OctoCRUNCH.vst3 \
 		~/Library/Audio/Plug-Ins/VST3/
 	@echo "  VST3 installed"
+	@rm -rf ~/Library/Audio/Plug-Ins/Components/OctoCRUNCH.component
 	@cp -rf build/release-octocrunch-juce/plugins/octocrunch/juce/OctoCRUNCH_artefacts/Release/AU/OctoCRUNCH.component \
 		~/Library/Audio/Plug-Ins/Components/
 	@echo "  AU installed"
@@ -246,7 +252,8 @@ octobass-lv2: header-octobass
 	@cmake --preset release-octobass-lv2 $(MACOS_ARCH_FLAG)
 	@cmake --build build/release-octobass-lv2 --target octobass-lv2-bundle -j$(NPROC)
 	@mkdir -p $(LV2_INSTALL_DIR)
-	@rm -rf $(LV2_INSTALL_DIR)/OctoBASS.lv2
+	@rm -rf "$(LV2_INSTALL_DIR)/OctoBASS.lv2"
+	@rm -rf "$(LV2_INSTALL_DIR)/OctoBASS.lv2"
 	@cp -R build/release-octobass-lv2/plugins/octobass/lv2/OctoBASS.lv2 $(LV2_INSTALL_DIR)/
 	@echo "OctoBASS LV2 plugin installed: $(LV2_INSTALL_DIR)/OctoBASS.lv2"
 

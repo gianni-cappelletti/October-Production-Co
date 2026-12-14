@@ -71,6 +71,12 @@ void drawBrushedCap(juce::Graphics& g, juce::Point<float> centre, float radius)
   g.drawEllipse(cap, 1.0f);
 }
 
+void drawFocusRing(juce::Graphics& g, const juce::Rectangle<float>& area, float cornerSize)
+{
+  g.setColour(CrunchPalette::kFocus);
+  g.drawRoundedRectangle(area, cornerSize, 1.5f);
+}
+
 }  // namespace
 
 std::vector<float> CrunchKnob::tickAngles(const juce::Slider::RotaryParameters& rotary,
@@ -89,18 +95,28 @@ void CrunchKnobLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, in
                                              float sliderPos, float rotaryStartAngle,
                                              float rotaryEndAngle, juce::Slider& slider)
 {
+  if (slider.getComponentID() != CrunchKnob::kGainKnobId)
+  {
+    OctoberLookAndFeel::drawRotarySlider(g, x, y, width, height, sliderPos, rotaryStartAngle,
+                                         rotaryEndAngle, slider);
+    if (slider.hasKeyboardFocus(false))
+    {
+      const auto ring = juce::Rectangle<int>(x, y, width, height).toFloat().reduced(0.75f);
+      drawFocusRing(g, ring, ring.getWidth() * 0.5f);
+    }
+    return;
+  }
+
   const auto bounds = juce::Rectangle<int>(x, y, width, height).toFloat();
   const auto centre = bounds.getCentre();
   const float scaleOuter = juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.5f - 4.0f;
   const float scaleLength = juce::jlimit(4.0f, 8.0f, scaleOuter * 0.1f);
   const float scaleInner = scaleOuter - scaleLength;
   const float skirtRadius = scaleInner - scaleLength * 0.75f;
-  const int numTicks =
-      slider.getProperties().getWithDefault(CrunchKnob::kTickCountProperty, CrunchKnob::kNumTicks);
   const float capRadius = skirtRadius * 0.78f;
   const float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
 
-  drawScale(g, centre, scaleInner, scaleOuter, slider.getRotaryParameters(), numTicks);
+  drawScale(g, centre, scaleInner, scaleOuter, slider.getRotaryParameters(), CrunchKnob::kNumTicks);
 
   g.setColour(juce::Colour(0xff000000).withAlpha(0.3f));
   g.fillEllipse(juce::Rectangle<float>(skirtRadius * 2.0f + 4.0f, skirtRadius * 2.0f + 4.0f)
@@ -114,12 +130,11 @@ void CrunchKnobLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, in
                                polar(centre, capRadius * 0.92f, angle)),
              juce::jlimit(2.0f, 3.0f, capRadius * 0.06f));
 
-  if (slider.hasKeyboardFocus(true))
+  if (slider.hasKeyboardFocus(false))
   {
-    g.setColour(CrunchPalette::kFocus);
-    g.drawEllipse(juce::Rectangle<float>(scaleOuter * 2.0f + 6.0f, scaleOuter * 2.0f + 6.0f)
-                      .withCentre(centre),
-                  2.0f);
+    const float ringSize = scaleOuter * 2.0f + 6.0f;
+    drawFocusRing(g, juce::Rectangle<float>(ringSize, ringSize).withCentre(centre),
+                  ringSize * 0.5f);
   }
 }
 
@@ -127,27 +142,8 @@ void CrunchKnobLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButt
                                              bool shouldDrawButtonAsHighlighted,
                                              bool shouldDrawButtonAsDown)
 {
-  juce::ignoreUnused(shouldDrawButtonAsDown);
-  const auto track = button.getLocalBounds().toFloat().reduced(1.5f);
-  const float radius = track.getHeight() * 0.5f;
-  const bool on = button.getToggleState();
-
-  g.setColour(on ? CrunchPalette::kSwitchOn : CrunchPalette::kSwitchOff);
-  g.fillRoundedRectangle(track, radius);
-  g.setColour(CrunchPalette::kSwitchOutline);
-  g.drawRoundedRectangle(track, radius, shouldDrawButtonAsHighlighted ? 1.5f : 1.0f);
-
-  const float thumbSize = track.getHeight() - 4.0f;
-  const float thumbX = on ? track.getRight() - 2.0f - thumbSize : track.getX() + 2.0f;
-  const auto thumb = juce::Rectangle<float>(thumbX, track.getY() + 2.0f, thumbSize, thumbSize);
-  g.setColour(CrunchPalette::kSwitchThumb);
-  g.fillEllipse(thumb);
-  g.setColour(CrunchPalette::kSwitchOutline);
-  g.drawEllipse(thumb, 1.0f);
-
+  OctoberLookAndFeel::drawToggleButton(g, button, shouldDrawButtonAsHighlighted,
+                                       shouldDrawButtonAsDown);
   if (button.hasKeyboardFocus(false))
-  {
-    g.setColour(CrunchPalette::kFocus);
-    g.drawRoundedRectangle(button.getLocalBounds().toFloat().reduced(0.5f), radius + 1.0f, 1.5f);
-  }
+    drawFocusRing(g, button.getLocalBounds().toFloat().expanded(2.5f), 6.0f);
 }

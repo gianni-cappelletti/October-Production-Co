@@ -13,15 +13,15 @@ constexpr float kRotaryStart = juce::MathConstants<float>::pi * (7.0f / 6.0f);
 constexpr float kRotaryEnd = juce::MathConstants<float>::pi * (17.0f / 6.0f);
 constexpr int kKnobSize = 170;
 constexpr int kTitleHeight = 30;
-constexpr int kTrimKnobSize = 52;
-constexpr int kTrimTextHeight = 16;
+constexpr float kTrimRotaryStart = juce::MathConstants<float>::pi * 1.25f;
+constexpr float kTrimRotaryEnd = juce::MathConstants<float>::pi * 2.75f;
+constexpr int kTrimKnobSize = 28;
 constexpr int kTrimCaptionHeight = 14;
-constexpr int kTrimTextWidth = 72;
-constexpr int kTrimMargin = 14;
+constexpr int kTrimCaptionWidth = 60;
+constexpr int kTrimColumnInset = 50;
 constexpr int kGainLabelClearance = 12;
-constexpr int kTrimTicks = 3;
-constexpr int kSwitchWidth = 30;
-constexpr int kSwitchHeight = 16;
+constexpr int kSwitchWidth = 60;
+constexpr int kSwitchHeight = 26;
 
 }  // namespace
 
@@ -35,7 +35,9 @@ OctoCrunchEditor::OctoCrunchEditor(OctoCrunchProcessor& crunchProcessor)
   gainKnob_.setRotaryParameters(kRotaryStart, kRotaryEnd, true);
   gainKnob_.setTitle("Gain");
   gainKnob_.setDescription("Preamp gain, 1 to 10");
+  gainKnob_.setComponentID(CrunchKnob::kGainKnobId);
   gainKnob_.setWantsKeyboardFocus(true);
+  gainKnob_.setMouseClickGrabsKeyboardFocus(false);
   gainKnob_.setMouseDragSensitivity(300);
   addAndMakeVisible(gainKnob_);
 
@@ -53,7 +55,10 @@ OctoCrunchEditor::OctoCrunchEditor(OctoCrunchProcessor& crunchProcessor)
 
   autoLevelSwitch_.setTitle("Auto Level");
   autoLevelSwitch_.setDescription("Keeps every gain position at the level of gain 2");
+  autoLevelSwitch_.setButtonText("AUTO");
+  autoLevelSwitch_.setPaintingIsUnclipped(true);
   autoLevelSwitch_.setWantsKeyboardFocus(true);
+  autoLevelSwitch_.setMouseClickGrabsKeyboardFocus(false);
   autoLevelSwitch_.setClickingTogglesState(true);
   addAndMakeVisible(autoLevelSwitch_);
   autoLevelAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
@@ -71,13 +76,13 @@ void OctoCrunchEditor::setUpTrimKnob(
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>& attachment)
 {
   knob.setSliderStyle(juce::Slider::RotaryVerticalDrag);
-  knob.setTextBoxStyle(juce::Slider::TextBoxBelow, false, kTrimTextWidth, kTrimTextHeight);
-  knob.setRotaryParameters(kRotaryStart, kRotaryEnd, true);
-  knob.getProperties().set(CrunchKnob::kTickCountProperty, kTrimTicks);
+  knob.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+  knob.setPopupDisplayEnabled(true, true, nullptr);
+  knob.setRotaryParameters(kTrimRotaryStart, kTrimRotaryEnd, true);
   knob.setTitle(title);
   knob.setDescription(description);
   knob.setWantsKeyboardFocus(true);
-  knob.setMouseDragSensitivity(250);
+  knob.setMouseClickGrabsKeyboardFocus(false);
   addAndMakeVisible(knob);
 
   attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
@@ -137,15 +142,11 @@ void OctoCrunchEditor::paint(juce::Graphics& g)
   for (const auto& [text, control] :
        {std::pair<const char*, juce::Component*>{"INPUT", &inputTrimKnob_},
         std::pair<const char*, juce::Component*>{"OUTPUT", &outputTrimKnob_}})
-    g.drawText(
-        text,
-        control->getBounds().withHeight(kTrimCaptionHeight).translated(0, -kTrimCaptionHeight),
-        juce::Justification::centred);
-  g.drawText(
-      "AUTO",
-      juce::Rectangle<int>(inputTrimKnob_.getRight(), inputTrimKnob_.getY() - kTrimCaptionHeight,
-                           outputTrimKnob_.getX() - inputTrimKnob_.getRight(), kTrimCaptionHeight),
-      juce::Justification::centred);
+    g.drawText(text,
+               juce::Rectangle<int>(kTrimCaptionWidth, kTrimCaptionHeight)
+                   .withCentre({control->getBounds().getCentreX(),
+                                control->getY() - kTrimCaptionHeight / 2}),
+               juce::Justification::centred);
 
   if (logo_.isValid())
   {
@@ -166,12 +167,12 @@ void OctoCrunchEditor::resized()
   gainKnob_.setBounds(juce::Rectangle<int>(kKnobSize, kKnobSize)
                           .withCentre({bounds.getCentreX(), kTitleHeight + kKnobSize / 2}));
 
-  const int trimWidth = kTrimTextWidth;
-  const int trimTop = gainKnob_.getBottom() + kGainLabelClearance + kTrimCaptionHeight;
-  const int trimHeight = kTrimKnobSize + kTrimTextHeight;
-  inputTrimKnob_.setBounds(kTrimMargin, trimTop, trimWidth, trimHeight);
-  outputTrimKnob_.setBounds(bounds.getRight() - kTrimMargin - trimWidth, trimTop, trimWidth,
-                            trimHeight);
+  const int trimCentreY =
+      gainKnob_.getBottom() + kGainLabelClearance + kTrimCaptionHeight + kTrimKnobSize / 2;
+  const auto trimAt = [trimCentreY](int centreX)
+  { return juce::Rectangle<int>(kTrimKnobSize, kTrimKnobSize).withCentre({centreX, trimCentreY}); };
+  inputTrimKnob_.setBounds(trimAt(kTrimColumnInset));
+  outputTrimKnob_.setBounds(trimAt(bounds.getRight() - kTrimColumnInset));
   autoLevelSwitch_.setBounds(juce::Rectangle<int>(kSwitchWidth, kSwitchHeight)
-                                 .withCentre({bounds.getCentreX(), trimTop + kTrimKnobSize / 2}));
+                                 .withCentre({bounds.getCentreX(), trimCentreY}));
 }

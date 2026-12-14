@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -166,10 +167,17 @@ TEST_P(TrimKnobTest, IsARotaryKnobBelowTheGainKnob)
   EXPECT_LT(trimKnob.getWidth(), knob().getWidth());
 }
 
+TEST_P(TrimKnobTest, IsTheCompactTrimKnobOfTheOtherPlugins)
+{
+  auto& trimKnob = trim();
+  EXPECT_EQ(trimKnob.getTextBoxPosition(), juce::Slider::NoTextBox);
+  EXPECT_EQ(trimKnob.getWidth(), 28);
+  EXPECT_EQ(trimKnob.getHeight(), 28);
+}
+
 TEST_P(TrimKnobTest, ShowsItsValueInDecibels)
 {
   auto& trimKnob = trim();
-  EXPECT_EQ(trimKnob.getTextBoxPosition(), juce::Slider::TextBoxBelow);
   EXPECT_EQ(trimKnob.getTextFromValue(0.0), "0.0 dB");
   EXPECT_EQ(trimKnob.getTextFromValue(-6.5), "-6.5 dB");
 }
@@ -220,6 +228,22 @@ TEST_F(OctoCrunchEditorTest, HasAnAutoLevelSwitchBetweenTheTrimKnobs)
   EXPECT_FALSE(autoLevel.getDescription().isEmpty());
 }
 
+TEST_F(OctoCrunchEditorTest, AutoLevelSwitchIsTheLedToggleOfTheOtherPlugins)
+{
+  auto& autoLevel = autoLevelSwitch();
+  EXPECT_EQ(autoLevel.getButtonText(), "AUTO");
+  EXPECT_TRUE(autoLevel.getComponentID().isEmpty());
+  EXPECT_TRUE(autoLevel.isPaintingUnclipped());
+  EXPECT_EQ(autoLevel.getHeight(), 26);
+}
+
+TEST_F(OctoCrunchEditorTest, ClickingAControlDoesNotHighlightIt)
+{
+  for (juce::Component* control : std::initializer_list<juce::Component*>{
+           &knob(), &knobTitled("Input Trim"), &knobTitled("Output Trim"), &autoLevelSwitch()})
+    EXPECT_FALSE(control->getMouseClickGrabsKeyboardFocus()) << control->getTitle();
+}
+
 TEST_F(OctoCrunchEditorTest, AutoLevelSwitchFollowsItsParameter)
 {
   auto& autoLevel = autoLevelSwitch();
@@ -266,13 +290,16 @@ TEST(CrunchPaletteTest, PanelTextMeetsWcagAaContrast)
     EXPECT_GE(contrastRatio(CrunchPalette::kPanelText, panel), 4.5);
 }
 
-TEST(CrunchPaletteTest, TicksFocusRingAndSwitchMeetNonTextContrast)
+TEST(CrunchPaletteTest, TicksAndKeyboardFocusRingMeetNonTextContrast)
 {
   for (const auto panel : {CrunchPalette::kPanelTop, CrunchPalette::kPanelBottom})
   {
     EXPECT_GE(contrastRatio(CrunchPalette::kTick, panel), 3.0);
     EXPECT_GE(contrastRatio(CrunchPalette::kFocus, panel), 3.0);
-    EXPECT_GE(contrastRatio(CrunchPalette::kSwitchOutline, panel), 3.0);
-    EXPECT_GE(contrastRatio(CrunchPalette::kSwitchOn, panel), 3.0);
   }
+}
+
+TEST(CrunchPaletteTest, KeyboardFocusRingIsNotAnAccentColour)
+{
+  EXPECT_LT(CrunchPalette::kFocus.getSaturation(), 0.1f);
 }

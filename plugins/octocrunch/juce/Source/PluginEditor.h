@@ -10,7 +10,7 @@ class OctoCrunchEditor : public juce::AudioProcessorEditor
 {
  public:
   static constexpr int kWidth = 220;
-  static constexpr int kHeight = 320;
+  static constexpr int kHeight = 290;
 
   explicit OctoCrunchEditor(OctoCrunchProcessor& crunchProcessor);
   ~OctoCrunchEditor() override;
