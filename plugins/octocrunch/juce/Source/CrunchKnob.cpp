@@ -2,12 +2,10 @@
 
 #include <cmath>
 
+#include "CrunchPalette.h"
+
 namespace
 {
-
-const juce::Colour kTickColour(0xffe6e4de);
-const juce::Colour kFocusColour(0xfff08830);
-const juce::Colour kPointerColour(0xff141414);
 
 juce::Point<float> polar(juce::Point<float> centre, float radius, float angle)
 {
@@ -18,7 +16,7 @@ void drawScale(juce::Graphics& g, juce::Point<float> centre, float innerRadius, 
                const juce::Slider::RotaryParameters& rotary, int numTicks)
 {
   const auto angles = CrunchKnob::tickAngles(rotary, numTicks);
-  g.setColour(kTickColour);
+  g.setColour(CrunchPalette::kTick);
   for (std::size_t i = 0; i < angles.size(); ++i)
   {
     const bool isEnd = i == 0 || i + 1 == angles.size();
@@ -104,23 +102,52 @@ void CrunchKnobLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, in
 
   drawScale(g, centre, scaleInner, scaleOuter, slider.getRotaryParameters(), numTicks);
 
-  g.setColour(juce::Colour(0xff000000).withAlpha(0.45f));
+  g.setColour(juce::Colour(0xff000000).withAlpha(0.3f));
   g.fillEllipse(juce::Rectangle<float>(skirtRadius * 2.0f + 4.0f, skirtRadius * 2.0f + 4.0f)
                     .withCentre(centre.translated(1.0f, 3.0f)));
 
   drawKnurledSkirt(g, centre, skirtRadius, angle);
   drawBrushedCap(g, centre, capRadius);
 
-  g.setColour(kPointerColour);
+  g.setColour(CrunchPalette::kPointer);
   g.drawLine(juce::Line<float>(polar(centre, capRadius * 0.25f, angle),
                                polar(centre, capRadius * 0.92f, angle)),
              juce::jlimit(2.0f, 3.0f, capRadius * 0.06f));
 
   if (slider.hasKeyboardFocus(true))
   {
-    g.setColour(kFocusColour);
+    g.setColour(CrunchPalette::kFocus);
     g.drawEllipse(juce::Rectangle<float>(scaleOuter * 2.0f + 6.0f, scaleOuter * 2.0f + 6.0f)
                       .withCentre(centre),
                   2.0f);
+  }
+}
+
+void CrunchKnobLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
+                                             bool shouldDrawButtonAsHighlighted,
+                                             bool shouldDrawButtonAsDown)
+{
+  juce::ignoreUnused(shouldDrawButtonAsDown);
+  const auto track = button.getLocalBounds().toFloat().reduced(1.5f);
+  const float radius = track.getHeight() * 0.5f;
+  const bool on = button.getToggleState();
+
+  g.setColour(on ? CrunchPalette::kSwitchOn : CrunchPalette::kSwitchOff);
+  g.fillRoundedRectangle(track, radius);
+  g.setColour(CrunchPalette::kSwitchOutline);
+  g.drawRoundedRectangle(track, radius, shouldDrawButtonAsHighlighted ? 1.5f : 1.0f);
+
+  const float thumbSize = track.getHeight() - 4.0f;
+  const float thumbX = on ? track.getRight() - 2.0f - thumbSize : track.getX() + 2.0f;
+  const auto thumb = juce::Rectangle<float>(thumbX, track.getY() + 2.0f, thumbSize, thumbSize);
+  g.setColour(CrunchPalette::kSwitchThumb);
+  g.fillEllipse(thumb);
+  g.setColour(CrunchPalette::kSwitchOutline);
+  g.drawEllipse(thumb, 1.0f);
+
+  if (button.hasKeyboardFocus(false))
+  {
+    g.setColour(CrunchPalette::kFocus);
+    g.drawRoundedRectangle(button.getLocalBounds().toFloat().reduced(0.5f), radius + 1.0f, 1.5f);
   }
 }

@@ -55,6 +55,7 @@ OctoCrunchProcessor::OctoCrunchProcessor()
       gain_(apvts_.getRawParameterValue(kGainId)),
       inputTrimDb_(apvts_.getRawParameterValue(kInputTrimId)),
       outputTrimDb_(apvts_.getRawParameterValue(kOutputTrimId)),
+      autoLevel_(apvts_.getRawParameterValue(kAutoLevelId)),
       crunch_(embeddedModel())
 {
 }
@@ -74,6 +75,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout OctoCrunchProcessor::createP
                                        { return text.getFloatValue(); })));
   layout.add(trimParameter(kInputTrimId, "Input Trim"));
   layout.add(trimParameter(kOutputTrimId, "Output Trim"));
+  layout.add(std::make_unique<juce::AudioParameterBool>(
+      juce::ParameterID{kAutoLevelId, 1}, "Auto Level", octob::kCrunchAutoLevelDefault));
   return layout;
 }
 
@@ -154,6 +157,7 @@ void OctoCrunchProcessor::pushParametersToCore()
 {
   crunch_.setGain(gain_->load());
   crunch_.setInputTrimDb(inputTrimDb_->load());
+  crunch_.setAutoLevel(autoLevel_->load() >= 0.5f);
   crunch_.setOutputTrimDb(outputTrimDb_->load());
 }
 

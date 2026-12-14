@@ -98,13 +98,14 @@ and `octocrunch.nam`, exported from the best checkpoint.
   model's output level matches the captures.
 - Training loss is MSE weighted by `1 / mean(y^2)` of each capture, so the quiet setting 1
   weighs as much as the loud settings. The MR-STFT term uses the NAM trainer default weight.
-- `knob_smoothness` (off in the shipped model) picks a random interval between two captured settings for each of `items`
-  training clips, renders it at `steps` + 1 evenly spaced knob positions, and adds the sum of
-  the squared relative changes between neighbouring renders. For a given total change the sum
-  is smallest when the change is spread evenly in dB. The renders at the two captured settings
-  carry no gradient, so the penalty shapes only the positions between them. Between captured
-  settings there is no data, so this term decides how the sound moves from one tick to the
-  next. `warmup_epochs` ramps its weight up linearly over the first epochs of a run.
+- `knob_smoothness` (off in the shipped model) picks a random interval between two captured
+  settings for each of `items` training clips, renders it at `steps` + 1 evenly spaced knob
+  positions, and adds the sum of the squared relative changes between neighbouring renders.
+  For a given total change the sum is smallest when the change is spread evenly in dB. The
+  renders at the two captured settings carry no gradient, so the penalty shapes only the
+  positions between them. Between captured settings there is no data, so this term decides
+  how the sound moves from one tick to the next. `warmup_epochs` ramps its weight up linearly
+  over the first epochs of a run.
 - `val_loss` is the mean ESR against the captures over the trained settings.
 
 To re-export a specific checkpoint:
@@ -112,6 +113,23 @@ To re-export a specific checkpoint:
 ```sh
 .venv/bin/python export.py --run <outdir> --checkpoint <file.ckpt> --out <file.nam>
 ```
+
+### Loudness table
+
+The plugin's Auto Level reads `metadata.octocrunch.loudness_db`: the RMS level of the model's
+output, in dB, at every `loudness_step` (0.1) from 1 to 10. It is measured on the validation
+segment of the NAM v3 input at the level the captures were reamped at (about -32 dBFS RMS).
+`train.py` and `export.py` write it on export. To add it to an existing model:
+
+```sh
+.venv/bin/python loudness.py --model <file.nam> --input "<captures>/input.wav"
+```
+
+How much the knob raises the level depends on the input level and material, so the table
+levels its own measurement signal exactly and other material approximately. On the C++ test
+stimulus at the same RMS level it holds every position within 2 dB of gain 2. Relative to
+gain 2 on the measurement signal, the shipped model is -16.2 dB at setting 1, +1.5 dB at 2.2
+and +2.9 dB at 10.
 
 ## Evaluation
 

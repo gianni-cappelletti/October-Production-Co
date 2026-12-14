@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <string>
@@ -80,7 +81,81 @@ std::vector<std::vector<float>> renderThroughPlugin(OctoCrunchProcessor& process
   return output;
 }
 
+std::vector<float> withSettingOneMakeup(int setting, std::vector<float> discrete)
+{
+  if (setting == 1)
+  {
+    const float makeup = std::pow(10.0f, octob::kCrunchSettingOneMakeupDb / 20.0f);
+    for (auto& sample : discrete)
+      sample *= makeup;
+  }
+  return discrete;
+}
+
+std::vector<std::vector<float>> renderCore(float gain, bool autoLevel,
+                                           const std::vector<std::vector<float>>& input)
+{
+  octob::CrunchProcessor reference(shippedModelJson());
+  reference.prepare(kModelRate, kBlockSize, 2);
+  reference.setGain(gain);
+  reference.setAutoLevel(autoLevel);
+  reference.reset();
+  auto output = input;
+  const auto length = input.front().size();
+  for (std::size_t pos = 0; pos < length; pos += kBlockSize)
+  {
+    const int n = static_cast<int>(std::min<std::size_t>(kBlockSize, length - pos));
+    float* channels[2] = {output[0].data() + pos, output[1].data() + pos};
+    reference.process(channels, 2, n);
+  }
+  return output;
+}
+
 }  // namespace
+
+TEST(OctoCrunchProcessorTest, AutoLevelIsOnByDefault)
+{
+  OctoCrunchProcessor processor;
+  auto* parameter = processor.getAPVTS().getParameter(OctoCrunchProcessor::kAutoLevelId);
+  ASSERT_NE(parameter, nullptr);
+  EXPECT_EQ(parameter->getName(32), "Auto Level");
+  EXPECT_FLOAT_EQ(parameter->getDefaultValue(), 1.0f);
+  EXPECT_FLOAT_EQ(parameterValue(processor, OctoCrunchProcessor::kAutoLevelId), 1.0f);
+  EXPECT_EQ(parameter->getText(1.0f, 16), "On");
+  EXPECT_EQ(parameter->getText(0.0f, 16), "Off");
+}
+
+TEST(OctoCrunchProcessorTest, AutoLevelSurvivesASaveAndReload)
+{
+  juce::MemoryBlock state;
+  {
+    OctoCrunchProcessor processor;
+    setParameter(processor, OctoCrunchProcessor::kAutoLevelId, 0.0f);
+    processor.getStateInformation(state);
+  }
+  OctoCrunchProcessor restored;
+  restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  EXPECT_FLOAT_EQ(parameterValue(restored, OctoCrunchProcessor::kAutoLevelId), 0.0f);
+}
+
+TEST(OctoCrunchProcessorTest, AppliesAutoLevelToEveryChannel)
+{
+  const auto stimulus = loadStimulus();
+  const std::vector<std::vector<float>> input(2, stimulus);
+  for (const bool autoLevel : {true, false})
+  {
+    const auto expected = renderCore(8.0f, autoLevel, input);
+    OctoCrunchProcessor processor;
+    prepare(processor, kModelRate, 2);
+    setGain(processor, 8.0f);
+    setParameter(processor, OctoCrunchProcessor::kAutoLevelId, autoLevel ? 1.0f : 0.0f);
+    processor.reset();
+    const auto output = renderThroughPlugin(processor, input);
+    for (std::size_t ch = 0; ch < 2; ++ch)
+      EXPECT_LE(errorToSignalRatio(expected[ch], output[ch], 0), 1e-10)
+          << "channel " << ch << (autoLevel ? ", Auto Level on" : ", Auto Level off");
+  }
+}
 
 TEST(OctoCrunchProcessorTest, IsNamedOctoCRUNCH)
 {
@@ -233,11 +308,12 @@ TEST_P(PluginMatchesDiscreteCaptureTest, IntegerKnobPositionMatchesItsDiscreteMo
 {
   const auto [setting, numChannels] = GetParam();
   const auto stimulus = loadStimulus();
-  const auto expected = renderDiscrete(setting, stimulus);
+  const auto expected = withSettingOneMakeup(setting, renderDiscrete(setting, stimulus));
 
   OctoCrunchProcessor processor;
   prepare(processor, kModelRate, numChannels);
   setGain(processor, static_cast<float>(setting));
+  setParameter(processor, OctoCrunchProcessor::kAutoLevelId, 0.0f);
   processor.reset();
 
   std::vector<std::vector<float>> input(static_cast<std::size_t>(numChannels), stimulus);
@@ -253,7 +329,7 @@ TEST_P(PluginMatchesDiscreteCaptureTest, IntegerKnobPositionMatchesItsDiscreteMo
 
   if (numChannels == 2)
   {
-    const auto expectedRight = renderDiscrete(setting, input[1]);
+    const auto expectedRight = withSettingOneMakeup(setting, renderDiscrete(setting, input[1]));
     EXPECT_LE(errorToSignalRatio(expectedRight, output[1], kSettle),
               kMaxEsrVsDiscrete[static_cast<std::size_t>(setting)]);
   }
@@ -280,6 +356,7 @@ TEST(OctoCrunchProcessorTest, AutomationIsFollowedWithinABlock)
   OctoCrunchProcessor processor;
   prepare(processor, kModelRate, 1);
   setGain(processor, 1.0f);
+  setParameter(processor, OctoCrunchProcessor::kAutoLevelId, 0.0f);
   processor.reset();
   const auto quiet = renderThroughPlugin(processor, input).front();
 

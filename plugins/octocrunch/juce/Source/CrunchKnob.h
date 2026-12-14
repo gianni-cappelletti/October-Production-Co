@@ -27,4 +27,8 @@ class CrunchKnobLookAndFeel : public OctoberLookAndFeel
   void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
                         float rotaryStartAngle, float rotaryEndAngle,
                         juce::Slider& slider) override;
+
+  // Drawn as a slide switch: the thumb sits right and the track fills when on
+  void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
+                        bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
 };

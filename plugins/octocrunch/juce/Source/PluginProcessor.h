@@ -11,6 +11,7 @@ class OctoCrunchProcessor : public juce::AudioProcessor
   static constexpr const char* kGainId = "gain";
   static constexpr const char* kInputTrimId = "inputTrim";
   static constexpr const char* kOutputTrimId = "outputTrim";
+  static constexpr const char* kAutoLevelId = "autoLevel";
 
   OctoCrunchProcessor();
   ~OctoCrunchProcessor() override;
@@ -54,6 +55,7 @@ class OctoCrunchProcessor : public juce::AudioProcessor
   std::atomic<float>* gain_ = nullptr;
   std::atomic<float>* inputTrimDb_ = nullptr;
   std::atomic<float>* outputTrimDb_ = nullptr;
+  std::atomic<float>* autoLevel_ = nullptr;
   octob::CrunchProcessor crunch_;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OctoCrunchProcessor)

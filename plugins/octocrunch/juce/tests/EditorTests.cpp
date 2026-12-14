@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "CrunchKnob.h"
+#include "CrunchPalette.h"
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 
@@ -46,6 +48,14 @@ class OctoCrunchEditorTest : public ::testing::Test
   }
 
   juce::Slider& knob() { return knobTitled("Gain"); }
+
+  juce::ToggleButton& autoLevelSwitch()
+  {
+    for (auto* button : visibleDescendantsOfType<juce::ToggleButton>(*editor_))
+      if (button->getTitle() == "Auto Level")
+        return *button;
+    throw std::runtime_error("no visible Auto Level switch");
+  }
 
   float parameterValue(const char* id) const
   {
@@ -198,4 +208,71 @@ INSTANTIATE_TEST_SUITE_P(
 TEST_F(OctoCrunchEditorTest, InputTrimSitsLeftOfOutputTrim)
 {
   EXPECT_LT(knobTitled("Input Trim").getRight(), knobTitled("Output Trim").getX());
+}
+
+TEST_F(OctoCrunchEditorTest, HasAnAutoLevelSwitchBetweenTheTrimKnobs)
+{
+  auto& autoLevel = autoLevelSwitch();
+  EXPECT_GE(autoLevel.getX(), knobTitled("Input Trim").getRight());
+  EXPECT_LE(autoLevel.getRight(), knobTitled("Output Trim").getX());
+  EXPECT_GE(autoLevel.getY(), knob().getBottom());
+  EXPECT_TRUE(autoLevel.getWantsKeyboardFocus());
+  EXPECT_FALSE(autoLevel.getDescription().isEmpty());
+}
+
+TEST_F(OctoCrunchEditorTest, AutoLevelSwitchFollowsItsParameter)
+{
+  auto& autoLevel = autoLevelSwitch();
+  EXPECT_TRUE(autoLevel.getToggleState());
+  autoLevel.setToggleState(false, juce::sendNotificationSync);
+  EXPECT_FLOAT_EQ(parameterValue(OctoCrunchProcessor::kAutoLevelId), 0.0f);
+  autoLevel.setToggleState(true, juce::sendNotificationSync);
+  EXPECT_FLOAT_EQ(parameterValue(OctoCrunchProcessor::kAutoLevelId), 1.0f);
+}
+
+namespace
+{
+
+// WCAG 2.1 relative luminance and contrast ratio
+double relativeLuminance(juce::Colour colour)
+{
+  const auto channel = [](juce::uint8 value)
+  {
+    const double c = value / 255.0;
+    return c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(colour.getRed()) + 0.7152 * channel(colour.getGreen()) +
+         0.0722 * channel(colour.getBlue());
+}
+
+double contrastRatio(juce::Colour a, juce::Colour b)
+{
+  const double la = relativeLuminance(a);
+  const double lb = relativeLuminance(b);
+  return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
+}  // namespace
+
+TEST(CrunchPaletteTest, PanelIsLight)
+{
+  EXPECT_GT(relativeLuminance(CrunchPalette::kPanelTop), 0.5);
+  EXPECT_GT(relativeLuminance(CrunchPalette::kPanelBottom), 0.5);
+}
+
+TEST(CrunchPaletteTest, PanelTextMeetsWcagAaContrast)
+{
+  for (const auto panel : {CrunchPalette::kPanelTop, CrunchPalette::kPanelBottom})
+    EXPECT_GE(contrastRatio(CrunchPalette::kPanelText, panel), 4.5);
+}
+
+TEST(CrunchPaletteTest, TicksFocusRingAndSwitchMeetNonTextContrast)
+{
+  for (const auto panel : {CrunchPalette::kPanelTop, CrunchPalette::kPanelBottom})
+  {
+    EXPECT_GE(contrastRatio(CrunchPalette::kTick, panel), 3.0);
+    EXPECT_GE(contrastRatio(CrunchPalette::kFocus, panel), 3.0);
+    EXPECT_GE(contrastRatio(CrunchPalette::kSwitchOutline, panel), 3.0);
+    EXPECT_GE(contrastRatio(CrunchPalette::kSwitchOn, panel), 3.0);
+  }
 }

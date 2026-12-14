@@ -57,6 +57,7 @@ def main():
             }
         },
     )
+    octocrunch_nam.write_loudness_table(args.out, data_config["common"]["x_path"])
     print(f"Exported {args.out}")
 
 

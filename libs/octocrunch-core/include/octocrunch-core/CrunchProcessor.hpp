@@ -12,6 +12,10 @@ inline constexpr float kCrunchGainDefault = 2.0f;
 inline constexpr float kCrunchTrimMinDb = -24.0f;
 inline constexpr float kCrunchTrimMaxDb = 24.0f;
 inline constexpr float kCrunchTrimDefaultDb = 0.0f;
+inline constexpr bool kCrunchAutoLevelDefault = true;
+// With Auto Level off, setting 1 is this much louder than on the hardware, so
+// it sits about 6 dB under setting 2 instead of about 12 dB.
+inline constexpr float kCrunchSettingOneMakeupDb = 6.3f;
 
 // Runs the knob-conditioned NAM model of the preamp on up to two independent
 // channels. The host may run at any sample rate; audio is resampled to the
@@ -44,6 +48,12 @@ class CrunchProcessor
   float getInputTrimDb() const;
   void setOutputTrimDb(float decibels);
   float getOutputTrimDb() const;
+
+  // Real-time safe. When on, every knob position plays at the level of gain 2,
+  // using the per-knob loudness table in the model's metadata. Has no effect
+  // with a model that has no table.
+  void setAutoLevel(bool enabled);
+  bool getAutoLevel() const;
 
   // Real-time safe, in place. numChannels and numFrames must not exceed the
   // prepared values.

@@ -2,6 +2,7 @@
 
 #include <BinaryData.h>
 
+#include "CrunchPalette.h"
 #include "PanelPainting.h"
 #include "PluginProcessor.h"
 
@@ -19,10 +20,8 @@ constexpr int kTrimTextWidth = 72;
 constexpr int kTrimMargin = 14;
 constexpr int kGainLabelClearance = 12;
 constexpr int kTrimTicks = 3;
-
-const juce::Colour kPanelTop(0xff2e2f31);
-const juce::Colour kPanelBottom(0xff1f2022);
-const juce::Colour kPanelText(0xffe6e4de);
+constexpr int kSwitchWidth = 30;
+constexpr int kSwitchHeight = 16;
 
 }  // namespace
 
@@ -51,6 +50,14 @@ OctoCrunchEditor::OctoCrunchEditor(OctoCrunchProcessor& crunchProcessor)
                 "Clean gain into the preamp, -24 to +24 dB", inputTrimAttachment_);
   setUpTrimKnob(outputTrimKnob_, OctoCrunchProcessor::kOutputTrimId, "Output Trim",
                 "Clean gain after the preamp, -24 to +24 dB", outputTrimAttachment_);
+
+  autoLevelSwitch_.setTitle("Auto Level");
+  autoLevelSwitch_.setDescription("Keeps every gain position at the level of gain 2");
+  autoLevelSwitch_.setWantsKeyboardFocus(true);
+  autoLevelSwitch_.setClickingTogglesState(true);
+  addAndMakeVisible(autoLevelSwitch_);
+  autoLevelAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+      processor_.getAPVTS(), OctoCrunchProcessor::kAutoLevelId, autoLevelSwitch_);
 
   logo_ =
       juce::ImageCache::getFromMemory(BinaryData::OctoberLogo_png, BinaryData::OctoberLogo_pngSize);
@@ -82,6 +89,7 @@ void OctoCrunchEditor::setUpTrimKnob(
 
 OctoCrunchEditor::~OctoCrunchEditor()
 {
+  autoLevelAttachment_.reset();
   inputTrimAttachment_.reset();
   outputTrimAttachment_.reset();
   gainAttachment_.reset();
@@ -91,13 +99,14 @@ OctoCrunchEditor::~OctoCrunchEditor()
 void OctoCrunchEditor::paint(juce::Graphics& g)
 {
   const auto bounds = getLocalBounds().toFloat();
-  g.setGradientFill(
-      juce::ColourGradient(kPanelTop, 0.0f, 0.0f, kPanelBottom, 0.0f, bounds.getHeight(), false));
+  g.setGradientFill(juce::ColourGradient(CrunchPalette::kPanelTop, 0.0f, 0.0f,
+                                         CrunchPalette::kPanelBottom, 0.0f, bounds.getHeight(),
+                                         false));
   g.fillAll();
 
   for (float lineY = 0.0f; lineY < bounds.getHeight(); lineY += 2.0f)
   {
-    g.setColour(juce::Colour(0xffffffff).withAlpha(std::fmod(lineY * 0.37f, 1.0f) * 0.025f));
+    g.setColour(juce::Colour(0xff000000).withAlpha(std::fmod(lineY * 0.37f, 1.0f) * 0.03f));
     g.drawHorizontalLine(static_cast<int>(lineY), 0.0f, bounds.getWidth());
   }
 
@@ -106,7 +115,7 @@ void OctoCrunchEditor::paint(juce::Graphics& g)
   drawPanelScrew(g, 12.0f, bounds.getHeight() - 12.0f);
   drawPanelScrew(g, bounds.getWidth() - 12.0f, bounds.getHeight() - 12.0f);
 
-  g.setColour(kPanelText);
+  g.setColour(CrunchPalette::kPanelText);
   g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
   g.drawText("OctoCRUNCH", getLocalBounds().removeFromTop(kTitleHeight).withTrimmedTop(8),
              juce::Justification::centred);
@@ -125,19 +134,25 @@ void OctoCrunchEditor::paint(juce::Graphics& g)
   }
 
   g.setFont(juce::FontOptions(11.0f));
-  for (const auto& [text, trimKnob] :
-       {std::pair{"INPUT", &inputTrimKnob_}, std::pair{"OUTPUT", &outputTrimKnob_}})
+  for (const auto& [text, control] :
+       {std::pair<const char*, juce::Component*>{"INPUT", &inputTrimKnob_},
+        std::pair<const char*, juce::Component*>{"OUTPUT", &outputTrimKnob_}})
     g.drawText(
         text,
-        trimKnob->getBounds().withHeight(kTrimCaptionHeight).translated(0, -kTrimCaptionHeight),
+        control->getBounds().withHeight(kTrimCaptionHeight).translated(0, -kTrimCaptionHeight),
         juce::Justification::centred);
+  g.drawText(
+      "AUTO",
+      juce::Rectangle<int>(inputTrimKnob_.getRight(), inputTrimKnob_.getY() - kTrimCaptionHeight,
+                           outputTrimKnob_.getX() - inputTrimKnob_.getRight(), kTrimCaptionHeight),
+      juce::Justification::centred);
 
   if (logo_.isValid())
   {
     const float logoHeight = 22.0f;
     const float logoWidth =
         logoHeight * static_cast<float>(logo_.getWidth()) / static_cast<float>(logo_.getHeight());
-    g.setOpacity(0.85f);
+    g.setOpacity(1.0f);
     g.drawImage(logo_,
                 juce::Rectangle<float>(logoWidth, logoHeight)
                     .withCentre({bounds.getCentreX(), bounds.getBottom() - 17.0f}),
@@ -157,4 +172,6 @@ void OctoCrunchEditor::resized()
   inputTrimKnob_.setBounds(kTrimMargin, trimTop, trimWidth, trimHeight);
   outputTrimKnob_.setBounds(bounds.getRight() - kTrimMargin - trimWidth, trimTop, trimWidth,
                             trimHeight);
+  autoLevelSwitch_.setBounds(juce::Rectangle<int>(kSwitchWidth, kSwitchHeight)
+                                 .withCentre({bounds.getCentreX(), trimTop + kTrimKnobSize / 2}));
 }

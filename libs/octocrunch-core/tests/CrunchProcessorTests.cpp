@@ -38,13 +38,19 @@ std::vector<float> render(CrunchProcessor& processor, const std::vector<float>& 
 }
 
 std::vector<float> renderAtGain(float gain, const std::vector<float>& input,
-                                double sampleRate = kModelRate)
+                                double sampleRate = kModelRate, bool autoLevel = false)
 {
   CrunchProcessor processor(shippedModel());
   processor.prepare(sampleRate, kBlockSize, 1);
   processor.setGain(gain);
+  processor.setAutoLevel(autoLevel);
   processor.reset();
   return render(processor, input);
+}
+
+std::vector<float> renderWithAutoLevel(float gain, const std::vector<float>& input)
+{
+  return renderAtGain(gain, input, kModelRate, true);
 }
 
 std::vector<float> renderWithTrims(float inputTrimDb, float outputTrimDb,
@@ -53,10 +59,21 @@ std::vector<float> renderWithTrims(float inputTrimDb, float outputTrimDb,
   CrunchProcessor processor(shippedModel());
   processor.prepare(kModelRate, kBlockSize, 1);
   processor.setGain(4.0f);
+  processor.setAutoLevel(false);
   processor.setInputTrimDb(inputTrimDb);
   processor.setOutputTrimDb(outputTrimDb);
   processor.reset();
   return render(processor, input);
+}
+
+std::string withoutLoudnessTable(const std::string& modelJson)
+{
+  const std::string key = "\"loudness_db\": [";
+  const auto start = modelJson.find(key);
+  if (start == std::string::npos)
+    return modelJson;
+  const auto end = modelJson.find(']', start);
+  return modelJson.substr(0, start) + "\"unused\": [" + modelJson.substr(end);
 }
 
 std::vector<float> scaled(const std::vector<float>& signal, float decibels)
@@ -174,6 +191,108 @@ TEST(CrunchProcessorTest, TrimJumpsDoNotClick)
   }
 }
 
+TEST(CrunchProcessorTest, AutoLevelDefaultsOn)
+{
+  CrunchProcessor processor(shippedModel());
+  EXPECT_TRUE(processor.getAutoLevel());
+}
+
+TEST(CrunchModelTest, ShippedModelCarriesAKnobLoudnessTable)
+{
+  EXPECT_NE(shippedModel().find("\"loudness_db\": ["), std::string::npos);
+}
+
+TEST(CrunchProcessorTest, WithoutAutoLevelSettingOneSitsAboutSixDbUnderSettingTwo)
+{
+  const auto input = loadStimulus();
+  const double hardwareDropDb =
+      rmsDb(renderDiscrete(2, input), kSettle) - rmsDb(renderDiscrete(1, input), kSettle);
+  const double pluginDropDb =
+      rmsDb(renderAtGain(2.0f, input), kSettle) - rmsDb(renderAtGain(1.0f, input), kSettle);
+  EXPECT_NEAR(hardwareDropDb - pluginDropDb, kCrunchSettingOneMakeupDb, 0.3);
+}
+
+TEST(CrunchProcessorTest, AutoLevelLeavesGainTwoUnchanged)
+{
+  const auto input = loadStimulus();
+  EXPECT_LE(errorToSignalRatio(renderAtGain(2.0f, input), renderWithAutoLevel(2.0f, input), 0),
+            1e-10);
+}
+
+// The loudness table is measured on the NAM v3 input at the level the
+// captures were reamped at, so the stimulus is played at that level here. How
+// much the knob raises the level depends on the material, so on this stimulus
+// the static table holds within 2 dB rather than exactly.
+TEST(CrunchProcessorTest, AutoLevelHoldsEveryKnobPositionAtTheLevelOfGainTwo)
+{
+  constexpr double kReampLevelDb = -32.2;
+  const auto stimulus = loadStimulus();
+  const auto input = scaled(stimulus, static_cast<float>(kReampLevelDb - rmsDb(stimulus)));
+  const double referenceDb = rmsDb(renderWithAutoLevel(2.0f, input), kSettle);
+  for (int tenth = 10; tenth <= 100; tenth += 5)
+  {
+    const float gain = static_cast<float>(tenth) / 10.0f;
+    EXPECT_NEAR(rmsDb(renderWithAutoLevel(gain, input), kSettle), referenceDb, 2.0)
+        << "gain " << gain;
+  }
+}
+
+TEST(CrunchProcessorTest, AutoLevelChangesOnlyTheLevel)
+{
+  const auto input = loadStimulus();
+  for (float gain : {1.0f, 1.5f, 6.0f, 10.0f})
+  {
+    const auto off = renderAtGain(gain, input);
+    const auto on = renderWithAutoLevel(gain, input);
+    const auto levelledOff =
+        scaled(off, static_cast<float>(rmsDb(on, kSettle) - rmsDb(off, kSettle)));
+    EXPECT_LE(errorToSignalRatio(levelledOff, on, kSettle), 1e-8) << "gain " << gain;
+  }
+}
+
+TEST(CrunchProcessorTest, AutoLevelHasNoEffectWithoutALoudnessTable)
+{
+  const auto input = loadStimulus();
+  const auto model = withoutLoudnessTable(shippedModel());
+  ASSERT_EQ(model.find("\"loudness_db\""), std::string::npos);
+  std::array<std::vector<float>, 2> outputs;
+  for (bool autoLevel : {false, true})
+  {
+    CrunchProcessor processor(model);
+    processor.prepare(kModelRate, kBlockSize, 1);
+    processor.setGain(8.0f);
+    processor.setAutoLevel(autoLevel);
+    processor.reset();
+    outputs[autoLevel ? 1 : 0] = render(processor, input);
+  }
+  EXPECT_LE(errorToSignalRatio(outputs[0], outputs[1], 0), 1e-10);
+}
+
+TEST(CrunchProcessorTest, TogglingAutoLevelDoesNotClick)
+{
+  const auto input = sine(220.0, 0.3, kModelRate, 3 * 48000);
+  const std::size_t toggleAt = kBlockSize * 188;
+  CrunchProcessor processor(shippedModel());
+  processor.prepare(kModelRate, kBlockSize, 1);
+  processor.setGain(1.0f);
+  processor.setAutoLevel(false);
+  processor.reset();
+  std::vector<float> buffer = input;
+  for (std::size_t pos = 0; pos < buffer.size(); pos += kBlockSize)
+  {
+    if (pos == toggleAt)
+      processor.setAutoLevel(true);
+    float* channel = buffer.data() + pos;
+    processor.process(&channel, 1,
+                      static_cast<int>(std::min<std::size_t>(kBlockSize, buffer.size() - pos)));
+  }
+  const double steadyOff = maxSecondDifference(buffer, kSettle, toggleAt);
+  const double steadyOn = maxSecondDifference(buffer, buffer.size() - 48000, buffer.size());
+  EXPECT_GT(steadyOn, 2.0 * steadyOff);
+  EXPECT_LE(maxSecondDifference(buffer, toggleAt, toggleAt + 24000),
+            1.5 * std::max(steadyOff, steadyOn));
+}
+
 class MatchesDiscreteCaptureTest : public ::testing::TestWithParam<int>
 {
 };
@@ -182,7 +301,8 @@ TEST_P(MatchesDiscreteCaptureTest, IntegerSettingMatchesItsDiscreteModel)
 {
   const int setting = GetParam();
   const auto input = loadStimulus();
-  const auto expected = renderDiscrete(setting, input);
+  const auto discrete = renderDiscrete(setting, input);
+  const auto expected = setting == 1 ? scaled(discrete, kCrunchSettingOneMakeupDb) : discrete;
   const auto actual = renderAtGain(static_cast<float>(setting), input);
 
   EXPECT_LE(errorToSignalRatio(expected, actual, kSettle),
@@ -288,6 +408,7 @@ TEST(CrunchProcessorTest, StereoChannelsAreIndependent)
   CrunchProcessor processor(shippedModel());
   processor.prepare(kModelRate, kBlockSize, 2);
   processor.setGain(6.0f);
+  processor.setAutoLevel(false);
   processor.reset();
 
   std::vector<float> left = input;
@@ -310,6 +431,7 @@ TEST(CrunchProcessorTest, ResetMatchesAFreshProcessor)
   CrunchProcessor processor(shippedModel());
   processor.prepare(kModelRate, kBlockSize, 1);
   processor.setGain(4.0f);
+  processor.setAutoLevel(false);
   processor.reset();
   render(processor, input);
   processor.reset();
@@ -345,6 +467,7 @@ TEST(CrunchProcessorTest, ProcessDoesNotAllocate)
         processor.setGain(1.0f + static_cast<float>(block % 10));
         processor.setInputTrimDb(static_cast<float>(block % 7) - 3.0f);
         processor.setOutputTrimDb(3.0f - static_cast<float>(block % 5));
+        processor.setAutoLevel(block % 3 != 0);
         processor.process(channels, 2, kBlockSize);
         processor.process(channels, 2, kBlockSize / 3);
       }
@@ -372,6 +495,7 @@ TEST_P(HostSampleRateTest, SoundsTheSameAsAtModelRate)
   CrunchProcessor processor(shippedModel());
   processor.prepare(hostRate, kBlockSize, 1);
   processor.setGain(kGain);
+  processor.setAutoLevel(false);
   processor.reset();
   const auto actual = render(processor, sine(kTone, 0.1, hostRate, hostLength));
 

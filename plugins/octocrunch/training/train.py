@@ -189,6 +189,7 @@ def main():
             }
         },
     )
+    octocrunch_nam.write_loudness_table(args.outdir / "octocrunch.nam", args.input)
     print(f"Exported {args.outdir / 'octocrunch.nam'}")
 
 

@@ -7,10 +7,12 @@ NeuralAmpModelerCore runs without modification.
 """
 
 import json
+import math
 from pathlib import Path
 from typing import Dict, List, Optional
 
 import torch
+import wavio
 import torch.nn.functional as F
 
 from nam import data as nam_data
@@ -211,6 +213,40 @@ class KnobLightningModule(LightningModule):
             self.log("ESR_held_out", sum(held_out) / len(held_out), prog_bar=True)
         for r in results:
             self.log(f"ESR_G{int(round(r['knob'])):02d}", r["esr"])
+
+
+LOUDNESS_STEP = 0.1
+# The validation segment of the NAM v3 input, at the level the captures were reamped at
+LOUDNESS_SIGNAL_START = -432_000
+
+
+def loudness_signal(input_wav) -> torch.Tensor:
+    wav = wavio.read(str(input_wav))
+    audio = wav.data[LOUDNESS_SIGNAL_START:, 0].astype("float64") / float(2 ** (8 * wav.sampwidth - 1))
+    return torch.tensor(audio, dtype=torch.float32)
+
+
+@torch.no_grad()
+def knob_loudness_db(net: KnobWaveNet, signal: torch.Tensor) -> list[float]:
+    """RMS level of the model's output for `signal` at every LOUDNESS_STEP from KNOB_MIN to KNOB_MAX."""
+    positions = round((KNOB_MAX - KNOB_MIN) / LOUDNESS_STEP) + 1
+    table = []
+    for i in range(positions):
+        y = net.at_knob(signal, KNOB_MIN + i * LOUDNESS_STEP)
+        table.append(20.0 * math.log10(torch.sqrt(torch.mean(torch.square(y))).item()))
+    return table
+
+
+def write_loudness_table(nam_path, input_wav) -> None:
+    """Adds metadata.octocrunch.loudness_db (and its knob step) to an exported model."""
+    path = Path(nam_path)
+    net = load_knob_model(path)
+    net.eval()
+    exported = json.loads(path.read_text())
+    octocrunch = exported["metadata"].setdefault("octocrunch", {})
+    octocrunch["loudness_step"] = LOUDNESS_STEP
+    octocrunch["loudness_db"] = knob_loudness_db(net, loudness_signal(input_wav))
+    path.write_text(json.dumps(exported))
 
 
 def load_knob_model(nam_path) -> KnobWaveNet:

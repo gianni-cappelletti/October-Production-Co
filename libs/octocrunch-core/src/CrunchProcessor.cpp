@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cassert>
 #include <cmath>
+#include <json.hpp>
 #include <stdexcept>
 #include <vector>
 
@@ -46,6 +47,68 @@ float settingTwoWeight(float gain)
   const float position = (gain - kCrunchGainMin) / (kCrossfadeTopGain - kCrunchGainMin);
   return (std::pow(levelRatio, position) - 1.0f) / (levelRatio - 1.0f);
 }
+
+float makeupDb(float gain)
+{
+  return gain >= kCrossfadeTopGain ? 0.0f
+                                   : kCrunchSettingOneMakeupDb * (kCrossfadeTopGain - gain) /
+                                         (kCrossfadeTopGain - kCrunchGainMin);
+}
+
+// Model loudness at evenly spaced knob positions, from metadata.octocrunch
+class KnobLoudness
+{
+ public:
+  static KnobLoudness fromModelJson(std::string_view modelJson)
+  {
+    KnobLoudness loudness;
+    const auto parsed = nlohmann::json::parse(modelJson, nullptr, false);
+    if (parsed.is_discarded() || !parsed.contains("metadata"))
+      return loudness;
+    const auto& metadata = parsed["metadata"];
+    if (!metadata.contains("octocrunch"))
+      return loudness;
+    const auto& octocrunch = metadata["octocrunch"];
+    if (!octocrunch.contains("loudness_db") || !octocrunch.contains("loudness_step"))
+      return loudness;
+    loudness.step_ = octocrunch["loudness_step"].get<float>();
+    loudness.decibels_ = octocrunch["loudness_db"].get<std::vector<float>>();
+    const auto expected =
+        static_cast<size_t>(std::lround((kCrunchGainMax - kCrunchGainMin) / loudness.step_)) + 1;
+    if (loudness.step_ <= 0.0f || loudness.decibels_.size() != expected)
+      loudness.decibels_.clear();
+    return loudness;
+  }
+
+  bool empty() const { return decibels_.empty(); }
+
+  // Gain that brings the output at this knob position to the level at
+  // kCrossfadeTopGain. Below it the output is a blend of settings 1 and 2 plus
+  // the setting-1 makeup, whose level moves evenly in dB between the two.
+  float levellingDb(float gain) const
+  {
+    if (empty())
+      return 0.0f;
+    const float reference = at(kCrossfadeTopGain);
+    if (gain >= kCrossfadeTopGain)
+      return reference - at(gain);
+    const float settingOneShortfall = reference - at(kCrunchGainMin) - kCrunchSettingOneMakeupDb;
+    return settingOneShortfall * (kCrossfadeTopGain - gain) / (kCrossfadeTopGain - kCrunchGainMin);
+  }
+
+ private:
+  float at(float gain) const
+  {
+    const float position = (gain - kCrunchGainMin) / step_;
+    const auto last = decibels_.size() - 1;
+    const auto index = std::min(static_cast<size_t>(position), last - 1);
+    const float fraction = std::min(position - static_cast<float>(index), 1.0f);
+    return decibels_[index] + fraction * (decibels_[index + 1] - decibels_[index]);
+  }
+
+  float step_ = 0.0f;
+  std::vector<float> decibels_;
+};
 
 class LinearRamp
 {
@@ -94,6 +157,7 @@ class LinearRamp
 
 struct Channel
 {
+  const KnobLoudness* loudness = nullptr;
   std::unique_ptr<nam::DSP> model;
   std::unique_ptr<nam::DSP> settingOneModel;
   ModelRateBridge bridge;
@@ -101,9 +165,11 @@ struct Channel
   LinearRamp knob;
   LinearRamp inputTrim;
   LinearRamp outputTrim;
+  LinearRamp autoLevel;
   std::vector<float> condition;
   std::vector<float> settingOneCondition;
   std::vector<float> settingTwoWeights;
+  std::vector<float> levelGains;
   std::vector<float> settingOneOutput;
   std::vector<float> modelOutput;
 
@@ -112,8 +178,11 @@ struct Channel
     for (int i = 0; i < numFrames; ++i)
     {
       const float gain = knob.next();
-      condition[static_cast<size_t>(i)] = knobToCondition(std::max(gain, kCrossfadeTopGain));
-      settingTwoWeights[static_cast<size_t>(i)] = settingTwoWeight(gain);
+      const auto n = static_cast<size_t>(i);
+      condition[n] = knobToCondition(std::max(gain, kCrossfadeTopGain));
+      settingTwoWeights[n] = settingTwoWeight(gain);
+      levelGains[n] =
+          decibelsToGain(makeupDb(gain) + autoLevel.next() * loudness->levellingDb(gain));
     }
     float* settingOneInputs[2] = {audio, settingOneCondition.data()};
     float* settingOneOut = settingOneOutput.data();
@@ -123,7 +192,8 @@ struct Channel
     for (int i = 0; i < numFrames; ++i)
     {
       const auto n = static_cast<size_t>(i);
-      output[i] = settingOneOutput[n] + settingTwoWeights[n] * (output[i] - settingOneOutput[n]);
+      output[i] = levelGains[n] *
+                  (settingOneOutput[n] + settingTwoWeights[n] * (output[i] - settingOneOutput[n]));
     }
   }
 };
@@ -131,6 +201,7 @@ struct Channel
 
 struct CrunchProcessor::Impl
 {
+  KnobLoudness loudness;
   std::array<Channel, kMaxChannels> channels;
   double modelRate = kFallbackModelRate;
   int maxHostBlock = 0;
@@ -139,6 +210,9 @@ struct CrunchProcessor::Impl
   std::atomic<float> gainTarget{kCrunchGainDefault};
   std::atomic<float> inputTrimDb{kCrunchTrimDefaultDb};
   std::atomic<float> outputTrimDb{kCrunchTrimDefaultDb};
+  std::atomic<bool> autoLevel{kCrunchAutoLevelDefault};
+
+  float autoLevelTarget() const { return autoLevel.load(std::memory_order_relaxed) ? 1.0f : 0.0f; }
 
   void prewarm(Channel& channel)
   {
@@ -160,8 +234,10 @@ struct CrunchProcessor::Impl
 
 CrunchProcessor::CrunchProcessor(std::string_view modelJson) : impl_(std::make_unique<Impl>())
 {
+  impl_->loudness = KnobLoudness::fromModelJson(modelJson);
   for (auto& channel : impl_->channels)
   {
+    channel.loudness = &impl_->loudness;
     channel.model = loadNamModelFromJson(modelJson);
     if (channel.model->NumInputChannels() != 2 || channel.model->NumOutputChannels() != 1)
       throw std::invalid_argument(
@@ -193,9 +269,11 @@ void CrunchProcessor::prepare(double sampleRate, int maxBlockSize, int numChanne
     channel.condition.assign(modelBlock, 0.0f);
     channel.settingOneCondition.assign(modelBlock, knobToCondition(kCrunchGainMin));
     channel.settingTwoWeights.assign(modelBlock, 1.0f);
+    channel.levelGains.assign(modelBlock, 1.0f);
     channel.settingOneOutput.assign(modelBlock, 0.0f);
     channel.modelOutput.assign(modelBlock, 0.0f);
     channel.knob.configure(impl.modelRate, getGain());
+    channel.autoLevel.configure(impl.modelRate, impl.autoLevelTarget());
     channel.inputTrim.configure(sampleRate, decibelsToGain(getInputTrimDb()));
     channel.outputTrim.configure(sampleRate, decibelsToGain(getOutputTrimDb()));
     channel.dcBlocker.prepare(sampleRate);
@@ -249,6 +327,7 @@ void CrunchProcessor::process(float* const* channels, int numChannels, int numFr
   {
     auto& channel = impl.channels[static_cast<size_t>(c)];
     channel.knob.setTarget(gain);
+    channel.autoLevel.setTarget(impl.autoLevelTarget());
     channel.inputTrim.setTarget(inputTrim);
     channel.outputTrim.setTarget(outputTrim);
     float* audio = channels[c];
@@ -269,10 +348,21 @@ void CrunchProcessor::reset()
   {
     auto& channel = impl.channels[static_cast<size_t>(c)];
     channel.knob.snapTo(gain);
+    channel.autoLevel.snapTo(impl.autoLevelTarget());
     channel.inputTrim.snapTo(decibelsToGain(getInputTrimDb()));
     channel.outputTrim.snapTo(decibelsToGain(getOutputTrimDb()));
     impl.prewarm(channel);
   }
+}
+
+void CrunchProcessor::setAutoLevel(bool enabled)
+{
+  impl_->autoLevel.store(enabled, std::memory_order_relaxed);
+}
+
+bool CrunchProcessor::getAutoLevel() const
+{
+  return impl_->autoLevel.load(std::memory_order_relaxed);
 }
 
 int CrunchProcessor::getLatencySamples() const

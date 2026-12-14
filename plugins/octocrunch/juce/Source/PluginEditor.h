@@ -29,9 +29,11 @@ class OctoCrunchEditor : public juce::AudioProcessorEditor
   juce::Slider gainKnob_;
   juce::Slider inputTrimKnob_;
   juce::Slider outputTrimKnob_;
+  juce::ToggleButton autoLevelSwitch_;
   std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gainAttachment_;
   std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputTrimAttachment_;
   std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputTrimAttachment_;
+  std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoLevelAttachment_;
   juce::Image logo_;
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OctoCrunchEditor)
