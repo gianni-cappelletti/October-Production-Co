@@ -1,0 +1,11 @@
+{
+  "train_dataloader": {
+    "batch_size": 16,
+    "shuffle": true,
+    "pin_memory": false,
+    "drop_last": true,
+    "num_workers": 0
+  },
+  "val_dataloader": {},
+  "trainer": {"accelerator": "mps", "devices": 1, "max_epochs": 40}
+}

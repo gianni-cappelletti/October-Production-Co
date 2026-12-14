@@ -277,6 +277,22 @@ TEST(Lv2Files, LatencyPortMatchesCoreLatency)
   EXPECT_EQ(host.control(port::Latency), static_cast<float>(reference.latencySamples()));
 }
 
+TEST(Lv2Files, LatencyPortIncludesResamplingAModelToItsOwnRate)
+{
+  constexpr double kHostRate = 44100.0;
+  FakeLv2Host host(HostConfig{.sampleRate = kHostRate});
+  ASSERT_TRUE(host.isInstantiated());
+  const auto input = generateBassSignal(kHostRate, SignalSeconds);
+
+  loadThroughPlugin(host, input, {{FileSlot::Nam2, SecondModel}});
+
+  ReferenceChain reference(kHostRate, TestBlockSize);
+  reference.loadNamModel(NamSlot::Second, SecondModel);
+  reference.process(firstBlock(input), TestBlockSize, defaultControls());
+  EXPECT_GT(reference.latencySamples(), 0);
+  EXPECT_EQ(host.control(port::Latency), static_cast<float>(reference.latencySamples()));
+}
+
 TEST(Lv2Files, EmptyPathClearsSlot)
 {
   FakeLv2Host host;

@@ -9,7 +9,7 @@
 .DEFAULT_GOAL := help
 
 # ── Plugin registry ─────────────────────────────────────────────
-JUCE_PLUGINS := octobir octobass
+JUCE_PLUGINS := octobir octobass octocrunch
 VCV_PLUGINS  := octobir
 LV2_PLUGINS  := octobass
 ALL_PLUGINS  := $(sort $(JUCE_PLUGINS) $(VCV_PLUGINS) $(LV2_PLUGINS))
@@ -35,12 +35,13 @@ CORE_SOURCES := $(shell find libs/octobir-core/src -name "*.cpp")
 VCV_SOURCES  := $(shell find plugins/octobir/vcv-rack/src -name "*.cpp" 2>/dev/null)
 
 # ── Convenience aggregate targets ──────────────────────────────
-.PHONY: octobir octobass all test core header-opc header-octobir header-octobass help clean tidy format license
+.PHONY: octobir octobass octocrunch all test core header-opc header-octobir header-octobass header-octocrunch help clean tidy format license
 .PHONY: octobir-juce octobir-vcv octobass-juce octobass-lv2 octobass-lv2-ttl octobass-lv2-modgui
 .PHONY: octobass-mod-desktop mod-sim mod-sim-check mod-sim-cpu mod-sim-valgrind
 .PHONY: test-octobir test-octobir-core test-octobir-juce test-octobir-vcv
 .PHONY: test-octobass test-octobass-core test-octobass-juce test-octobass-lv2
 .PHONY: bench-octobass-core
+.PHONY: octocrunch-juce test-octocrunch test-octocrunch-core test-octocrunch-juce
 
 header-opc:
 	@./scripts/show-header.sh opc
@@ -50,6 +51,9 @@ header-octobir:
 
 header-octobass:
 	@./scripts/show-header.sh octobass
+
+header-octocrunch:
+	@./scripts/show-header.sh octocrunch
 
 help: header-opc
 	@echo "Usage: make <target>"
@@ -63,6 +67,8 @@ help: header-opc
 	@echo "  make octobass-lv2     - Build and install OctoBASS LV2 plugin (MOD Audio)"
 	@echo "  make octobass-lv2-ttl - Regenerate the committed OctoBASS LV2 plugin TTL"
 	@echo "  make octobass-lv2-modgui - Regenerate the committed OctoBASS modgui assets"
+	@echo "  make octocrunch       - Build all OctoCRUNCH formats (JUCE)"
+	@echo "  make octocrunch-juce  - Build and install OctoCRUNCH JUCE plugin"
 	@echo "  make octobass-mod-desktop - Install OctoBASS LV2 and bundled tones into MOD Desktop (macOS)"
 	@echo "  make mod-sim          - Run mod-ui + mod-host with OctoBASS in a container (http://localhost:18888)"
 	@echo "  make mod-sim-check    - Run browser UI checks against a running mod-sim"
@@ -80,6 +86,9 @@ help: header-opc
 	@echo "  make test-octobass-core - Run octobass-core unit tests"
 	@echo "  make test-octobass-juce - Run OctoBASS JUCE plugin tests"
 	@echo "  make test-octobass-lv2  - Run OctoBASS LV2 plugin tests"
+	@echo "  make test-octocrunch    - Run all OctoCRUNCH tests"
+	@echo "  make test-octocrunch-core - Run octocrunch-core unit tests"
+	@echo "  make test-octocrunch-juce - Run OctoCRUNCH JUCE plugin tests"
 	@echo ""
 	@echo "Benchmarks:"
 	@echo "  make bench-octobass-core - Build the octobass-core real-time load benchmark"
@@ -110,6 +119,7 @@ endif
 		-DBUILD_OCTOBIR_VCV=OFF \
 		-DBUILD_OCTOBASS=OFF \
 		-DBUILD_OCTOBASS_JUCE=OFF \
+		-DBUILD_OCTOCRUNCH_JUCE=OFF \
 		$(MACOS_ARCH_FLAG)
 	@cmake --build build/release-juce --target OctobIR_All --config Release -j$(NPROC)
 	@echo ""
@@ -124,9 +134,11 @@ endif
 		echo ""; \
 		exit 1; \
 	fi
+	@rm -rf ~/Library/Audio/Plug-Ins/VST3/OctobIR.vst3
 	@cp -rf build/release-juce/plugins/octobir/juce/OctobIR_artefacts/Release/VST3/OctobIR.vst3 \
 		~/Library/Audio/Plug-Ins/VST3/
 	@echo "  VST3 installed"
+	@rm -rf ~/Library/Audio/Plug-Ins/Components/OctobIR.component
 	@cp -rf build/release-juce/plugins/octobir/juce/OctobIR_artefacts/Release/AU/OctobIR.component \
 		~/Library/Audio/Plug-Ins/Components/
 	@echo "  AU installed"
@@ -157,6 +169,7 @@ endif
 		-DBUILD_OCTOBIR_JUCE=OFF \
 		-DBUILD_OCTOBIR_VCV=OFF \
 		-DBUILD_OCTOBASS_JUCE=ON \
+		-DBUILD_OCTOCRUNCH_JUCE=OFF \
 		$(MACOS_ARCH_FLAG)
 	@cmake --build build/release-octobass-juce --target OctoBASS_All --config Release -j$(NPROC)
 	@echo ""
@@ -171,9 +184,11 @@ endif
 		echo ""; \
 		exit 1; \
 	fi
+	@rm -rf ~/Library/Audio/Plug-Ins/VST3/OctoBASS.vst3
 	@cp -rf build/release-octobass-juce/plugins/octobass/juce/OctoBASS_artefacts/Release/VST3/OctoBASS.vst3 \
 		~/Library/Audio/Plug-Ins/VST3/
 	@echo "  VST3 installed"
+	@rm -rf ~/Library/Audio/Plug-Ins/Components/OctoBASS.component
 	@cp -rf build/release-octobass-juce/plugins/octobass/juce/OctoBASS_artefacts/Release/AU/OctoBASS.component \
 		~/Library/Audio/Plug-Ins/Components/
 	@echo "  AU installed"
@@ -181,6 +196,50 @@ endif
 	@echo "OctoBASS JUCE plugin installed:"
 	@echo "  VST3: ~/Library/Audio/Plug-Ins/VST3/OctoBASS.vst3"
 	@echo "  AU:   ~/Library/Audio/Plug-Ins/Components/OctoBASS.component"
+
+# ── OctoCRUNCH aggregate ───────────────────────────────────────
+octocrunch: octocrunch-juce
+
+octocrunch-juce: header-octocrunch
+	@echo "Building and installing OctoCRUNCH JUCE plugin (Release)..."
+ifeq ($(UNAME_S),Darwin)
+	@echo "  Target architecture: $(HOST_ARCH)"
+endif
+	@rm -rf build/release-octocrunch-juce
+	@cmake -B build/release-octocrunch-juce \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DBUILD_OCTOBIR=OFF \
+		-DBUILD_OCTOBIR_JUCE=OFF \
+		-DBUILD_OCTOBIR_VCV=OFF \
+		-DBUILD_OCTOBASS=OFF \
+		-DBUILD_OCTOBASS_JUCE=OFF \
+		-DBUILD_OCTOCRUNCH_JUCE=ON \
+		$(MACOS_ARCH_FLAG)
+	@cmake --build build/release-octocrunch-juce --target OctoCRUNCH_All --config Release -j$(NPROC)
+	@echo ""
+	@echo "Installing plugins to system directories..."
+	@if [ -e ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3 ] && [ ! -w ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3 ]; then \
+		echo ""; \
+		echo "Error: Existing VST3 plugin is not writable (may be owned by root)."; \
+		echo "Please remove it first:"; \
+		echo "  sudo rm -rf ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3"; \
+		echo "  sudo rm -rf ~/Library/Audio/Plug-Ins/Components/OctoCRUNCH.component"; \
+		echo "Then run: make octocrunch-juce"; \
+		echo ""; \
+		exit 1; \
+	fi
+	@rm -rf ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3
+	@cp -rf build/release-octocrunch-juce/plugins/octocrunch/juce/OctoCRUNCH_artefacts/Release/VST3/OctoCRUNCH.vst3 \
+		~/Library/Audio/Plug-Ins/VST3/
+	@echo "  VST3 installed"
+	@rm -rf ~/Library/Audio/Plug-Ins/Components/OctoCRUNCH.component
+	@cp -rf build/release-octocrunch-juce/plugins/octocrunch/juce/OctoCRUNCH_artefacts/Release/AU/OctoCRUNCH.component \
+		~/Library/Audio/Plug-Ins/Components/
+	@echo "  AU installed"
+	@echo ""
+	@echo "OctoCRUNCH JUCE plugin installed:"
+	@echo "  VST3: ~/Library/Audio/Plug-Ins/VST3/OctoCRUNCH.vst3"
+	@echo "  AU:   ~/Library/Audio/Plug-Ins/Components/OctoCRUNCH.component"
 
 ifeq ($(UNAME_S),Darwin)
     LV2_INSTALL_DIR := $(HOME)/Library/Audio/Plug-Ins/LV2
@@ -193,7 +252,8 @@ octobass-lv2: header-octobass
 	@cmake --preset release-octobass-lv2 $(MACOS_ARCH_FLAG)
 	@cmake --build build/release-octobass-lv2 --target octobass-lv2-bundle -j$(NPROC)
 	@mkdir -p $(LV2_INSTALL_DIR)
-	@rm -rf $(LV2_INSTALL_DIR)/OctoBASS.lv2
+	@rm -rf "$(LV2_INSTALL_DIR)/OctoBASS.lv2"
+	@rm -rf "$(LV2_INSTALL_DIR)/OctoBASS.lv2"
 	@cp -R build/release-octobass-lv2/plugins/octobass/lv2/OctoBASS.lv2 $(LV2_INSTALL_DIR)/
 	@echo "OctoBASS LV2 plugin installed: $(LV2_INSTALL_DIR)/OctoBASS.lv2"
 
@@ -205,7 +265,7 @@ octobass-lv2-ttl:
 octobass-lv2-modgui:
 	@cmake -B build/octobass-modgui-renderer -DCMAKE_BUILD_TYPE=Release \
 		-DBUILD_OCTOBIR=OFF -DBUILD_OCTOBIR_JUCE=OFF -DBUILD_OCTOBIR_VCV=OFF \
-		-DBUILD_OCTOBASS_JUCE=OFF -DBUILD_OCTOBASS_LV2_MODGUI_RENDERER=ON $(MACOS_ARCH_FLAG)
+		-DBUILD_OCTOBASS_JUCE=OFF -DBUILD_OCTOCRUNCH_JUCE=OFF -DBUILD_OCTOBASS_LV2_MODGUI_RENDERER=ON $(MACOS_ARCH_FLAG)
 	@cmake --build build/octobass-modgui-renderer --target octobass-modgui-renderer -j$(NPROC)
 	@./build/octobass-modgui-renderer/plugins/octobass/lv2/octobass-modgui-renderer_artefacts/Release/octobass-modgui-renderer \
 		plugins/octobass/lv2/bundle/modgui
@@ -259,7 +319,7 @@ bench-octobass-core: header-octobass
 	@echo "Benchmark built: build/bench-octobass-core/libs/octobass-core/bench/octobass-core-bench"
 
 # ── Test targets ───────────────────────────────────────────────
-test: test-octobir test-octobass
+test: test-octobir test-octobass test-octocrunch
 
 test-octobir: test-octobir-core test-octobir-juce test-octobir-vcv
 
@@ -285,6 +345,22 @@ test-octobir-vcv:
 	@$(TEST_RUNNER) ./build/test-octobir-vcv/plugins/octobir/vcv-rack/tests/octobir-vcv-tests
 
 test-octobass: test-octobass-core test-octobass-juce test-octobass-lv2
+
+test-octocrunch: test-octocrunch-core test-octocrunch-juce
+
+test-octocrunch-core:
+	@rm -rf build/test-octocrunch-core
+	@cmake --preset test-octocrunch-core
+	@cmake --build build/test-octocrunch-core --target octocrunch-core-tests -j$(NPROC)
+	@echo "Running octocrunch-core tests..."
+	@$(TEST_RUNNER) ./build/test-octocrunch-core/libs/octocrunch-core/tests/octocrunch-core-tests
+
+test-octocrunch-juce:
+	@rm -rf build/test-octocrunch-juce
+	@cmake --preset test-octocrunch-juce
+	@cmake --build build/test-octocrunch-juce --target octocrunch-plugin-tests -j$(NPROC)
+	@echo "Running OctoCRUNCH JUCE plugin tests..."
+	@$(TEST_RUNNER) ./build/test-octocrunch-juce/plugins/octocrunch/juce/tests/octocrunch-plugin-tests
 
 test-octobass-core:
 	@rm -rf build/test-octobass-core

@@ -36,6 +36,7 @@ Name: "custom"; Description: "Custom installation"; Flags: iscustom
 
 [Components]
 Name: "octobass"; Description: "OctoBASS - Bass plugin";              Types: full
+Name: "octocrunch"; Description: "OctoCRUNCH - Tape preamp saturation"; Types: full
 Name: "octobir";  Description: "OctobIR - Impulse response loader";   Types: full
 
 [Files]
@@ -44,6 +45,12 @@ Source: "..\..\build\release\plugins\octobass\juce\OctoBASS_artefacts\Release\VS
   DestDir: "{commoncf64}\VST3\OctoBASS.vst3"; \
   Flags: recursesubdirs ignoreversion; \
   Components: octobass
+
+; OctoCRUNCH VST3
+Source: "..\..\build\release\plugins\octocrunch\juce\OctoCRUNCH_artefacts\Release\VST3\OctoCRUNCH.vst3\*"; \
+  DestDir: "{commoncf64}\VST3\OctoCRUNCH.vst3"; \
+  Flags: recursesubdirs ignoreversion; \
+  Components: octocrunch
 
 ; OctobIR VST3
 Source: "..\..\build\release\plugins\octobir\juce\OctobIR_artefacts\Release\VST3\OctobIR.vst3\*"; \

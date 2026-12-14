@@ -57,6 +57,14 @@ std::vector<float> render(BassProcessor& proc, const std::vector<float>& input)
   return output;
 }
 
+std::vector<float> delayedBy(const std::vector<float>& signal, int delaySamples)
+{
+  std::vector<float> result(signal.size(), 0.0f);
+  const auto delay = static_cast<std::ptrdiff_t>(delaySamples);
+  std::copy(signal.begin(), signal.end() - delay, result.begin() + delay);
+  return result;
+}
+
 float maxSettledDifference(const std::vector<float>& a, const std::vector<float>& b)
 {
   float maxDiff = 0.0f;
@@ -231,7 +239,11 @@ TEST(NamChainTest, SwitchingASlotOffRemovesOnlyThatSlot)
   auto onlyQuarter = makeProcessor();
   load(*onlyQuarter, NamSlot::Second, kQuarterGainModel);
 
-  EXPECT_LT(maxSettledDifference(render(*firstOff, input), render(*onlyQuarter, input)), 1.0e-6f);
+  // A switched-off slot keeps its resampling latency, so the host's delay compensation holds
+  const int offSlotLatency = firstOff->getLatencySamples() - onlyQuarter->getLatencySamples();
+  EXPECT_LT(maxSettledDifference(render(*firstOff, input),
+                                 delayedBy(render(*onlyQuarter, input), offSlotLatency)),
+            1.0e-6f);
 
   auto secondOff = makeProcessor();
   load(*secondOff, NamSlot::First, kDistortionModel);

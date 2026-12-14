@@ -1,0 +1,78 @@
+{
+  "net": {
+    "name": "OctoCrunchKnobWaveNet",
+    "config": {
+      "layers_configs": [
+        {
+          "input_size": 2,
+          "condition_size": 2,
+          "channels": 16,
+          "head": {
+            "out_channels": 8,
+            "kernel_size": 1,
+            "bias": false
+          },
+          "kernel_size": 3,
+          "dilations": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32,
+            64,
+            128,
+            256,
+            512
+          ],
+          "activation": "Tanh"
+        },
+        {
+          "input_size": 16,
+          "condition_size": 2,
+          "channels": 8,
+          "head": {
+            "out_channels": 1,
+            "kernel_size": 1,
+            "bias": true
+          },
+          "kernel_size": 3,
+          "dilations": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32,
+            64,
+            128,
+            256,
+            512
+          ],
+          "activation": "Tanh"
+        }
+      ],
+      "head_scale": 0.02
+    }
+  },
+  "loss": {
+    "val_loss": "esr",
+    "mrstft_weight": 0.0005
+  },
+  "optimizer": {
+    "lr": 0.004,
+    "weight_decay": 3.17e-07
+  },
+  "lr_scheduler": {
+    "class": "ExponentialLR",
+    "kwargs": {
+      "gamma": 0.96
+    }
+  },
+  "knob_smoothness": {
+    "weight": 0.1,
+    "steps": 10,
+    "items": 2,
+    "warmup_epochs": 0
+  }
+}

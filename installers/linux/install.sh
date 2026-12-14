@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VST3_DIR="${HOME}/.vst3"
 
 INSTALL_OCTOBASS=ask
+INSTALL_OCTOCRUNCH=ask
 INSTALL_OCTOBIR=ask
 
 usage() {
@@ -15,6 +16,7 @@ Usage: $0 [OPTIONS]
 
   --all         Install all plugins without prompting
   --octobass    Install OctoBASS without prompting
+  --octocrunch  Install OctoCRUNCH without prompting
   --octobir     Install OctobIR without prompting
   -h, --help    Show this help and exit
 
@@ -25,8 +27,9 @@ EOF
 
 for arg in "$@"; do
     case "$arg" in
-        --all)        INSTALL_OCTOBASS=yes; INSTALL_OCTOBIR=yes ;;
+        --all)        INSTALL_OCTOBASS=yes; INSTALL_OCTOCRUNCH=yes; INSTALL_OCTOBIR=yes ;;
         --octobass)   INSTALL_OCTOBASS=yes ;;
+        --octocrunch) INSTALL_OCTOCRUNCH=yes ;;
         --octobir)    INSTALL_OCTOBIR=yes ;;
         -h|--help)    usage; exit 0 ;;
         *)            echo "Unknown option: $arg" >&2; usage >&2; exit 1 ;;
@@ -49,9 +52,11 @@ echo "========================================"
 echo
 
 prompt_for INSTALL_OCTOBASS OctoBASS
+prompt_for INSTALL_OCTOCRUNCH OctoCRUNCH
 prompt_for INSTALL_OCTOBIR  OctobIR
 
-if [ "$INSTALL_OCTOBASS" != "yes" ] && [ "$INSTALL_OCTOBIR" != "yes" ]; then
+if [ "$INSTALL_OCTOBASS" != "yes" ] && [ "$INSTALL_OCTOCRUNCH" != "yes" ] &&
+   [ "$INSTALL_OCTOBIR" != "yes" ]; then
     echo "No plugins selected. Nothing to do."
     exit 0
 fi
@@ -64,6 +69,15 @@ if [ "$INSTALL_OCTOBASS" = "yes" ]; then
         cp -r "$SCRIPT_DIR/OctoBASS.vst3" "$VST3_DIR/"
     else
         echo "Warning: OctoBASS.vst3 not found alongside install.sh, skipping"
+    fi
+fi
+
+if [ "$INSTALL_OCTOCRUNCH" = "yes" ]; then
+    if [ -d "$SCRIPT_DIR/OctoCRUNCH.vst3" ]; then
+        echo "Installing OctoCRUNCH to $VST3_DIR"
+        cp -r "$SCRIPT_DIR/OctoCRUNCH.vst3" "$VST3_DIR/"
+    else
+        echo "Warning: OctoCRUNCH.vst3 not found alongside install.sh, skipping"
     fi
 fi
 

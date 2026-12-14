@@ -65,9 +65,7 @@ void crossfade(LinearSmoother& wetMix, const Sample* dry, const Sample* wet, Sam
 }  // namespace
 
 BassProcessor::BassProcessor()
-    : lowBandDelayWritePos_(0),
-      currentIRLatency_(0),
-      lowBandLevelDb_(DefaultBandLevelDb),
+    : lowBandLevelDb_(DefaultBandLevelDb),
       highInputGainDb_(DefaultHighInputGainDb),
       highOutputGainDb_(DefaultHighOutputGainDb),
       outputGainDb_(DefaultOutputGainDb),
@@ -110,6 +108,7 @@ void BassProcessor::setSampleRate(SampleRate sampleRate)
   for (auto* smoother : levelSmoothers())
     smoother->setRampLength(sampleRate, kLevelSmoothingSeconds);
   snapSmoothersOnNextBlock_ = true;
+  allocateDelays();
 }
 
 void BassProcessor::setMaxBlockSize(FrameCount maxBlockSize)
@@ -119,23 +118,11 @@ void BassProcessor::setMaxBlockSize(FrameCount maxBlockSize)
   highBandBuffer_.resize(maxBlockSize, 0.0f);
   dryBuffer_.resize(maxBlockSize, 0.0f);
   dryHighBandBuffer_.resize(maxBlockSize, 0.0f);
-  delayedLowBuffer_.resize(maxBlockSize, 0.0f);
+  maxBlockSize_ = maxBlockSize;
   for (auto& nam : namSlots_)
     nam.setMaxBlockSize(maxBlockSize);
   irProcessor_.setMaxBlockSize(maxBlockSize);
-
-  // Prepare-time call with no concurrent audio: size the delay line directly
-  // and drop any staged buffer, which was sized for the old block size
-  const std::lock_guard<std::mutex> lock(delayBufferSwapMutex_);
-  hasPendingDelayBuffer_.store(false, std::memory_order_release);
-  pendingDelayBuffer_ = std::vector<Sample>();
-  retiredDelayBuffer_ = std::vector<Sample>();
-  const int irLatency = irProcessor_.getLatencySamples();
-  if (irLatency > 0)
-  {
-    lowBandDelayBuffer_.assign(static_cast<size_t>(irLatency) + maxBlockSize, 0.0f);
-    lowBandDelayWritePos_ = 0;
-  }
+  allocateDelays();
 }
 
 bool BassProcessor::loadImpulseResponse(const std::string& filepath, std::string& errorMessage)
@@ -143,7 +130,7 @@ bool BassProcessor::loadImpulseResponse(const std::string& filepath, std::string
   if (irProcessor_.loadImpulseResponse1(filepath, errorMessage))
   {
     setCurrentIRPath(filepath);
-    stageDelayBuffer(irProcessor_.getLatencySamples());
+    stageDelaysIfTooSmall();
     return true;
   }
   return false;
@@ -153,14 +140,6 @@ void BassProcessor::clearImpulseResponse()
 {
   irProcessor_.clearImpulseResponse1();
   setCurrentIRPath({});
-
-  // The audio thread sees the IR latency drop to zero and skips the delay
-  // path on its own; the delay buffer must not be freed here while that
-  // thread may still be reading it. It is replaced on the next IR load.
-  const std::lock_guard<std::mutex> lock(delayBufferSwapMutex_);
-  hasPendingDelayBuffer_.store(false, std::memory_order_release);
-  pendingDelayBuffer_ = std::vector<Sample>();
-  retiredDelayBuffer_ = std::vector<Sample>();
 }
 
 bool BassProcessor::isIRLoaded() const
@@ -183,7 +162,10 @@ void BassProcessor::setCurrentIRPath(std::string path)
 bool BassProcessor::loadNamModel(NamSlot slot, const std::string& filepath,
                                  std::string& errorMessage)
 {
-  return namSlot(slot).loadModel(filepath, errorMessage);
+  if (!namSlot(slot).loadModel(filepath, errorMessage))
+    return false;
+  stageDelaysIfTooSmall();
+  return true;
 }
 
 void BassProcessor::clearNamModel(NamSlot slot)
@@ -349,9 +331,12 @@ void BassProcessor::processMono(const Sample* input, Sample* output, FrameCount 
   // Split into low and high bands
   crossover_.process(eqBuffer_.data(), lowBandBuffer_.data(), highBandBuffer_.data(), numFrames);
 
+  pickUpStagedDelays();
+  const bool compensating = delays_.capacity() > 0;
+
   // Save dry high band for wet/dry blend before any processing
   const bool blendHighBand = highBandMix_.isRamping() || highBandMix_.target() < 1.0f;
-  if (blendHighBand)
+  if (blendHighBand || compensating)
     std::copy(highBandBuffer_.data(), highBandBuffer_.data() + numFrames,
               dryHighBandBuffer_.data());
 
@@ -367,39 +352,13 @@ void BassProcessor::processMono(const Sample* input, Sample* output, FrameCount 
   // 4. Apply output gain to high band
   applyGain(highOutputGain_, highBandBuffer_.data(), numFrames);
 
+  if (compensating)
+    compensateLatency(numFrames);
+
   // 5. High band wet/dry blend
   if (blendHighBand)
     crossfade(highBandMix_, dryHighBandBuffer_.data(), highBandBuffer_.data(),
               highBandBuffer_.data(), numFrames);
-
-  // Pick up a delay buffer staged by an IR load on the message thread.
-  // try_lock keeps this non-blocking: a missed swap is retried next block.
-  if (hasPendingDelayBuffer_.load(std::memory_order_acquire))
-  {
-    std::unique_lock<std::mutex> lock(delayBufferSwapMutex_, std::try_to_lock);
-    if (lock.owns_lock())
-    {
-      retiredDelayBuffer_ = std::move(lowBandDelayBuffer_);
-      lowBandDelayBuffer_ = std::move(pendingDelayBuffer_);
-      lowBandDelayWritePos_ = 0;
-      hasPendingDelayBuffer_.store(false, std::memory_order_release);
-    }
-  }
-
-  currentIRLatency_ = irProcessor_.getLatencySamples();
-
-  // Apply delay compensation to low band. The size check skips the path until
-  // a staged buffer large enough for the current latency has been swapped in.
-  if (currentIRLatency_ > 0 &&
-      lowBandDelayBuffer_.size() >= static_cast<size_t>(currentIRLatency_) + numFrames)
-  {
-    Sample* delayedLow = delayedLowBuffer_.data();
-    writeToDelayBuffer(lowBandDelayBuffer_, lowBandDelayWritePos_, lowBandBuffer_.data(),
-                       numFrames);
-    readFromDelayBuffer(lowBandDelayBuffer_, lowBandDelayWritePos_, delayedLow, numFrames,
-                        currentIRLatency_);
-    std::copy(delayedLow, delayedLow + numFrames, lowBandBuffer_.data());
-  }
 
   // Apply compression to low band (skip entirely when squash is off)
   if (compressor_.getSquash() > 0.0f)
@@ -476,57 +435,115 @@ void BassProcessor::reset()
   std::fill(highBandBuffer_.begin(), highBandBuffer_.end(), 0.0f);
   std::fill(dryBuffer_.begin(), dryBuffer_.end(), 0.0f);
   std::fill(dryHighBandBuffer_.begin(), dryHighBandBuffer_.end(), 0.0f);
-  std::fill(delayedLowBuffer_.begin(), delayedLowBuffer_.end(), 0.0f);
-  std::fill(lowBandDelayBuffer_.begin(), lowBandDelayBuffer_.end(), 0.0f);
-  lowBandDelayWritePos_ = 0;
-  currentIRLatency_ = 0;
+  delays_.clear();
 }
 
 int BassProcessor::getLatencySamples() const
 {
-  return irProcessor_.getLatencySamples();
+  int latency = irProcessor_.getLatencySamples();
+  for (const auto& nam : namSlots_)
+    latency += nam.getLatencySamples();
+  return latency;
 }
 
-void BassProcessor::stageDelayBuffer(int latencySamples)
+int BassProcessor::activeLatencySamples() const
 {
-  const std::lock_guard<std::mutex> lock(delayBufferSwapMutex_);
-  retiredDelayBuffer_ = std::vector<Sample>();
+  int latency = irProcessor_.getLatencySamples();
+  for (const auto& nam : namSlots_)
+    latency += nam.getActiveLatencySamples();
+  return latency;
+}
 
-  if (latencySamples <= 0)
-  {
-    hasPendingDelayBuffer_.store(false, std::memory_order_release);
-    pendingDelayBuffer_ = std::vector<Sample>();
+void BassProcessor::CompensationDelays::allocate(size_t capacity)
+{
+  lowBand.assign(capacity, 0.0f);
+  dryHighBand.assign(capacity, 0.0f);
+  dry.assign(capacity, 0.0f);
+  writePos = 0;
+}
+
+void BassProcessor::CompensationDelays::clear()
+{
+  std::fill(lowBand.begin(), lowBand.end(), 0.0f);
+  std::fill(dryHighBand.begin(), dryHighBand.end(), 0.0f);
+  std::fill(dry.begin(), dry.end(), 0.0f);
+  writePos = 0;
+}
+
+size_t BassProcessor::requiredDelayCapacity() const
+{
+  const int latency = getLatencySamples();
+  return latency > 0 ? static_cast<size_t>(latency) + maxBlockSize_ : 0;
+}
+
+void BassProcessor::allocateDelays()
+{
+  // Prepare-time call with no concurrent audio: size the delays directly and
+  // drop any staged buffers, which were sized for the old configuration
+  const std::lock_guard<std::mutex> lock(delaySwapMutex_);
+  hasPendingDelays_.store(false, std::memory_order_release);
+  pendingDelays_ = CompensationDelays();
+  retiredDelays_ = CompensationDelays();
+  const size_t capacity = requiredDelayCapacity();
+  if (capacity == 0)
+    delays_ = CompensationDelays();
+  else
+    delays_.allocate(capacity);
+  delayCapacity_.store(capacity, std::memory_order_release);
+}
+
+void BassProcessor::stageDelaysIfTooSmall()
+{
+  const std::lock_guard<std::mutex> lock(delaySwapMutex_);
+  retiredDelays_ = CompensationDelays();
+  const size_t required = requiredDelayCapacity();
+  if (required <= delayCapacity_.load(std::memory_order_acquire))
     return;
-  }
 
-  // lowBandBuffer_ is only resized at prepare time, so its size is stable
-  // while audio is running
-  pendingDelayBuffer_.assign(static_cast<size_t>(latencySamples) + lowBandBuffer_.size(), 0.0f);
-  hasPendingDelayBuffer_.store(true, std::memory_order_release);
+  pendingDelays_.allocate(required);
+  delayCapacity_.store(required, std::memory_order_release);
+  hasPendingDelays_.store(true, std::memory_order_release);
 }
 
-void BassProcessor::writeToDelayBuffer(std::vector<Sample>& buffer, size_t& writePos,
-                                       const Sample* input, FrameCount numFrames)
+void BassProcessor::pickUpStagedDelays()
 {
-  const size_t bufferSize = buffer.size();
-  for (FrameCount i = 0; i < numFrames; ++i)
-  {
-    buffer[writePos] = input[i];
-    writePos = (writePos + 1) % bufferSize;
-  }
+  // try_lock keeps this non-blocking: a missed swap is retried next block
+  if (!hasPendingDelays_.load(std::memory_order_acquire))
+    return;
+  std::unique_lock<std::mutex> lock(delaySwapMutex_, std::try_to_lock);
+  if (!lock.owns_lock())
+    return;
+  retiredDelays_ = std::move(delays_);
+  delays_ = std::move(pendingDelays_);
+  pendingDelays_ = CompensationDelays();
+  hasPendingDelays_.store(false, std::memory_order_release);
 }
 
-void BassProcessor::readFromDelayBuffer(const std::vector<Sample>& buffer, size_t writePos,
-                                        Sample* output, FrameCount numFrames, int delaySamples)
+void BassProcessor::compensateLatency(FrameCount numFrames)
 {
-  const size_t bufferSize = buffer.size();
-  // Guard the unsigned cast: a negative latency would otherwise wrap to a huge offset
-  const size_t delay = static_cast<size_t>(std::max(0, delaySamples));
-  size_t readPos = (writePos + bufferSize - numFrames - delay) % bufferSize;
+  const size_t capacity = delays_.capacity();
+  const int latency = activeLatencySamples();
+  const size_t writePos = delays_.writePos;
   for (FrameCount i = 0; i < numFrames; ++i)
   {
-    output[i] = buffer[readPos];
-    readPos = (readPos + 1) % bufferSize;
+    const size_t pos = (writePos + i) % capacity;
+    delays_.lowBand[pos] = lowBandBuffer_[i];
+    delays_.dryHighBand[pos] = dryHighBandBuffer_[i];
+    delays_.dry[pos] = dryBuffer_[i];
+  }
+  delays_.writePos = (writePos + numFrames) % capacity;
+
+  // A load can raise the latency a block before its larger buffer is swapped in
+  if (static_cast<size_t>(latency) + numFrames > capacity)
+    return;
+
+  size_t readPos = (writePos + capacity - static_cast<size_t>(latency)) % capacity;
+  for (FrameCount i = 0; i < numFrames; ++i)
+  {
+    lowBandBuffer_[i] = delays_.lowBand[readPos];
+    dryHighBandBuffer_[i] = delays_.dryHighBand[readPos];
+    dryBuffer_[i] = delays_.dry[readPos];
+    readPos = readPos + 1 == capacity ? 0 : readPos + 1;
   }
 }
 

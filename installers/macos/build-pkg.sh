@@ -51,6 +51,8 @@ build_component() {
 
 build_component octobass OctoBASS VST3 "/Library/Audio/Plug-Ins/VST3"       com.octoberprod.octobass.vst3
 build_component octobass OctoBASS AU   "/Library/Audio/Plug-Ins/Components" com.octoberprod.octobass.au
+build_component octocrunch OctoCRUNCH VST3 "/Library/Audio/Plug-Ins/VST3"       com.octoberprod.octocrunch.vst3
+build_component octocrunch OctoCRUNCH AU   "/Library/Audio/Plug-Ins/Components" com.octoberprod.octocrunch.au
 build_component octobir  OctobIR  VST3 "/Library/Audio/Plug-Ins/VST3"       com.octoberprod.octobir.vst3
 build_component octobir  OctobIR  AU   "/Library/Audio/Plug-Ins/Components" com.octoberprod.octobir.au
 

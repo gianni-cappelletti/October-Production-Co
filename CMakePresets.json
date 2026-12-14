@@ -36,6 +36,7 @@
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/dev-octobir",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBASS": "OFF",
         "BUILD_OCTOBASS_JUCE": "OFF"
       }
@@ -46,6 +47,7 @@
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/dev-octobir-vcv",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBASS": "OFF",
         "BUILD_OCTOBASS_JUCE": "OFF"
@@ -57,6 +59,7 @@
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/dev-octobass",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBIR_VCV": "OFF"
@@ -90,6 +93,7 @@
       "inherits": ["_dev-base", "_asan"],
       "binaryDir": "${sourceDir}/build/test-octobir-core",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR": "ON",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBIR_VCV": "OFF",
@@ -104,6 +108,7 @@
       "inherits": ["_dev-base", "_asan"],
       "binaryDir": "${sourceDir}/build/test-octobir-juce",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR_JUCE": "ON",
         "BUILD_OCTOBIR_VCV": "OFF",
         "BUILD_OCTOBASS": "OFF",
@@ -117,6 +122,7 @@
       "inherits": ["_dev-base", "_asan"],
       "binaryDir": "${sourceDir}/build/test-octobir-vcv",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBIR_VCV": "OFF",
         "BUILD_OCTOBASS": "OFF",
@@ -130,6 +136,7 @@
       "inherits": ["_dev-base", "_asan"],
       "binaryDir": "${sourceDir}/build/test-octobass-core",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBIR_VCV": "OFF",
@@ -143,6 +150,7 @@
       "inherits": ["_dev-base", "_asan"],
       "binaryDir": "${sourceDir}/build/test-octobass-lv2",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBIR_VCV": "OFF",
@@ -157,6 +165,7 @@
       "displayName": "OctoBASS LV2 Release",
       "binaryDir": "${sourceDir}/build/release-octobass-lv2",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "CMAKE_BUILD_TYPE": "Release",
         "BUILD_OCTOBIR": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
@@ -171,6 +180,7 @@
       "displayName": "OctoBASS Core Benchmark",
       "binaryDir": "${sourceDir}/build/bench-octobass-core",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "CMAKE_BUILD_TYPE": "Release",
         "BUILD_OCTOBIR": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
@@ -185,6 +195,7 @@
       "inherits": ["_dev-base", "_asan"],
       "binaryDir": "${sourceDir}/build/test-octobass-juce",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBIR_VCV": "OFF",
@@ -193,11 +204,55 @@
       }
     },
     {
+      "name": "dev-octocrunch",
+      "displayName": "OctoCRUNCH Development",
+      "inherits": "_dev-base",
+      "binaryDir": "${sourceDir}/build/dev-octocrunch",
+      "cacheVariables": {
+        "BUILD_OCTOBIR": "OFF",
+        "BUILD_OCTOBIR_JUCE": "OFF",
+        "BUILD_OCTOBIR_VCV": "OFF",
+        "BUILD_OCTOBASS": "OFF",
+        "BUILD_OCTOBASS_JUCE": "OFF"
+      }
+    },
+    {
+      "name": "test-octocrunch-core",
+      "displayName": "OctoCRUNCH Core Tests",
+      "inherits": ["_dev-base", "_asan"],
+      "binaryDir": "${sourceDir}/build/test-octocrunch-core",
+      "cacheVariables": {
+        "BUILD_OCTOBIR": "OFF",
+        "BUILD_OCTOBIR_JUCE": "OFF",
+        "BUILD_OCTOBIR_VCV": "OFF",
+        "BUILD_OCTOBASS": "OFF",
+        "BUILD_OCTOBASS_JUCE": "OFF",
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
+        "BUILD_OCTOCRUNCH_CORE_TESTS": "ON"
+      }
+    },
+    {
+      "name": "test-octocrunch-juce",
+      "displayName": "OctoCRUNCH JUCE Tests",
+      "inherits": ["_dev-base", "_asan"],
+      "binaryDir": "${sourceDir}/build/test-octocrunch-juce",
+      "cacheVariables": {
+        "BUILD_OCTOBIR": "OFF",
+        "BUILD_OCTOBIR_JUCE": "OFF",
+        "BUILD_OCTOBIR_VCV": "OFF",
+        "BUILD_OCTOBASS": "OFF",
+        "BUILD_OCTOBASS_JUCE": "OFF",
+        "BUILD_OCTOCRUNCH_JUCE": "ON",
+        "BUILD_OCTOCRUNCH_JUCE_TESTS": "ON"
+      }
+    },
+    {
       "name": "test-octobir-core-windows",
       "displayName": "OctobIR Core Tests (Windows, no ASan)",
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/test-octobir-core-windows",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR": "ON",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBIR_VCV": "OFF",
@@ -212,6 +267,7 @@
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/test-octobir-juce-windows",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR_JUCE": "ON",
         "BUILD_OCTOBIR_VCV": "OFF",
         "BUILD_OCTOBASS": "OFF",
@@ -225,6 +281,7 @@
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/test-octobir-vcv-windows",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBIR_VCV": "OFF",
         "BUILD_OCTOBASS": "OFF",
@@ -238,6 +295,7 @@
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/test-octobass-core-windows",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBIR_VCV": "OFF",
@@ -251,11 +309,42 @@
       "inherits": "_dev-base",
       "binaryDir": "${sourceDir}/build/test-octobass-juce-windows",
       "cacheVariables": {
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
         "BUILD_OCTOBIR": "OFF",
         "BUILD_OCTOBIR_JUCE": "OFF",
         "BUILD_OCTOBIR_VCV": "OFF",
         "BUILD_OCTOBASS_JUCE": "ON",
         "BUILD_OCTOBASS_JUCE_TESTS": "ON"
+      }
+    },
+    {
+      "name": "test-octocrunch-core-windows",
+      "displayName": "OctoCRUNCH Core Tests (Windows, no ASan)",
+      "inherits": "_dev-base",
+      "binaryDir": "${sourceDir}/build/test-octocrunch-core-windows",
+      "cacheVariables": {
+        "BUILD_OCTOBIR": "OFF",
+        "BUILD_OCTOBIR_JUCE": "OFF",
+        "BUILD_OCTOBIR_VCV": "OFF",
+        "BUILD_OCTOBASS": "OFF",
+        "BUILD_OCTOBASS_JUCE": "OFF",
+        "BUILD_OCTOCRUNCH_JUCE": "OFF",
+        "BUILD_OCTOCRUNCH_CORE_TESTS": "ON"
+      }
+    },
+    {
+      "name": "test-octocrunch-juce-windows",
+      "displayName": "OctoCRUNCH JUCE Tests (Windows, no ASan)",
+      "inherits": "_dev-base",
+      "binaryDir": "${sourceDir}/build/test-octocrunch-juce-windows",
+      "cacheVariables": {
+        "BUILD_OCTOBIR": "OFF",
+        "BUILD_OCTOBIR_JUCE": "OFF",
+        "BUILD_OCTOBIR_VCV": "OFF",
+        "BUILD_OCTOBASS": "OFF",
+        "BUILD_OCTOBASS_JUCE": "OFF",
+        "BUILD_OCTOCRUNCH_JUCE": "ON",
+        "BUILD_OCTOCRUNCH_JUCE_TESTS": "ON"
       }
     }
   ],
@@ -272,10 +361,15 @@
     { "name": "test-octobass-core", "configurePreset": "test-octobass-core", "jobs": 0 },
     { "name": "test-octobass-juce", "configurePreset": "test-octobass-juce", "jobs": 0 },
     { "name": "test-octobass-lv2", "configurePreset": "test-octobass-lv2", "jobs": 0 },
+    { "name": "dev-octocrunch", "configurePreset": "dev-octocrunch", "jobs": 0 },
+    { "name": "test-octocrunch-core", "configurePreset": "test-octocrunch-core", "jobs": 0 },
+    { "name": "test-octocrunch-juce", "configurePreset": "test-octocrunch-juce", "jobs": 0 },
     { "name": "test-octobir-core-windows", "configurePreset": "test-octobir-core-windows", "jobs": 0 },
     { "name": "test-octobir-juce-windows", "configurePreset": "test-octobir-juce-windows", "jobs": 0 },
     { "name": "test-octobir-vcv-windows", "configurePreset": "test-octobir-vcv-windows", "jobs": 0 },
     { "name": "test-octobass-core-windows", "configurePreset": "test-octobass-core-windows", "jobs": 0 },
-    { "name": "test-octobass-juce-windows", "configurePreset": "test-octobass-juce-windows", "jobs": 0 }
+    { "name": "test-octobass-juce-windows", "configurePreset": "test-octobass-juce-windows", "jobs": 0 },
+    { "name": "test-octocrunch-core-windows", "configurePreset": "test-octocrunch-core-windows", "jobs": 0 },
+    { "name": "test-octocrunch-juce-windows", "configurePreset": "test-octocrunch-juce-windows", "jobs": 0 }
   ]
 }

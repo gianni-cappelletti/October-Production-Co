@@ -72,6 +72,18 @@ path = [
 SPDX-FileCopyrightText = "2024-2026 October Production Co."
 SPDX-License-Identifier = "GPL-3.0-only"
 
+# OctoCRUNCH training scripts and the model trained with them
+[[annotations]]
+path = [
+    "plugins/octocrunch/training/*.py",
+    "plugins/octocrunch/training/requirements.txt",
+    "plugins/octocrunch/training/README.md",
+    "plugins/octocrunch/training/configs/*.json",
+    "plugins/octocrunch/model/OctoCRUNCH.nam",
+]
+SPDX-FileCopyrightText = "2024-2026 October Production Co."
+SPDX-License-Identifier = "GPL-3.0-only"
+
 # OctoBASS LV2 bundle data
 [[annotations]]
 path = "plugins/octobass/lv2/bundle/**"

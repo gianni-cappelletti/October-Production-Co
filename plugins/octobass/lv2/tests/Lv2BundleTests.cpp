@@ -194,8 +194,8 @@ TEST(Lv2Bundle, ShipsLicenseAndThirdPartyNotices)
   EXPECT_NE(readFile(bundle + "/LICENSE").find("GNU GENERAL PUBLIC LICENSE"), std::string::npos);
 
   const std::string notices = readFile(bundle + "/THIRD_PARTY_NOTICES.txt");
-  for (const char* component :
-       {"NeuralAmpModelerCore", "Eigen", "nlohmann/json", "pffft", "WDL", "Press Start 2P", "LV2"})
+  for (const char* component : {"NeuralAmpModelerCore", "Eigen", "nlohmann/json", "pffft", "WDL",
+                                "Press Start 2P", "LV2", "AudioDSPTools"})
     EXPECT_NE(notices.find(component), std::string::npos) << component;
   EXPECT_NE(notices.find("Redistributions in binary form must reproduce"), std::string::npos)
       << "pffft requires its license text in binary distributions";
